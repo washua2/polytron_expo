@@ -1,0 +1,203 @@
+import React, {useEffect, useRef, useState, useCallback, useMemo} from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+} from 'react-native';
+import {Box} from '@/components/ui/box';
+import {router} from 'expo-router';
+import {Toast, ToastTitle, useToast} from '@/components/ui/toast';
+import BackIcon from '@/assets/icons/BackIcon';
+import {scaleFont} from '@/styles/common';
+
+type VerifyCodeProps = {
+  /** 页面主标题 */
+  title: string;
+  /** 副标题/描述 */
+  desc: string;
+  /** 类型：用于决定确认后的动作（例如 reset/signup/2fa 等） */
+  type: string;
+};
+
+const routeByType: Record<string, string> = {
+  reset: '/auth/setNewPassword',
+  signup: '/onboarding/complete',
+  '2fa': '/home',
+};
+
+const UseCode: React.FC<VerifyCodeProps> = ({ title, desc, type }) => {
+  const [code, setCode] = useState<string[]>(['', '', '', '']);
+  const [isResending, setIsResending] = useState(false);
+  const [isComplete, setIsComplete] = useState(false);
+  const [currentFocusIndex, setCurrentFocusIndex] = useState(0);
+  const toast = useToast();
+
+  // 输入框 refs
+  const inputRefs = useRef<(TextInput | null)[]>([]);
+
+  useEffect(() => {
+    inputRefs.current = inputRefs.current.slice(0, 4);
+    const timer = setTimeout(() => {
+      inputRefs.current[0]?.focus();
+    }, 100);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const showError = useCallback((message: string) => {
+    toast.show({
+      placement: 'top',
+      render: ({ id }) => (
+        <Toast nativeID={id} variant="accent" action="error">
+          <ToastTitle>{message || '请求失败'}</ToastTitle>
+        </Toast>
+      ),
+    });
+  }, [toast]);
+
+  const handleInputChange = useCallback((index: number, value: string) => {
+    if (!/^\d*$/.test(value)) return;
+
+    const newCode = [...code];
+    newCode[index] = value;
+    setCode(newCode);
+
+    setIsComplete(newCode.every(digit => digit !== ''));
+
+    if (value && index < 3) {
+      setTimeout(() => {
+        inputRefs.current[index + 1]?.focus();
+      }, 0);
+    }
+  }, [code]);
+
+  const handleKeyPress = useCallback((index: number, key: string) => {
+    if (key === 'Backspace' && !code[index] && index > 0) {
+      inputRefs.current[index - 1]?.focus();
+    }
+  }, [code]);
+
+  const handleResendCode = useCallback(() => {
+    setIsResending(true);
+    setTimeout(() => setIsResending(false), 2000);
+  }, []);
+
+  const handleConfirm = useCallback(() => {
+    const fullCode = code.join('');
+    if (fullCode.length === 4) {
+      // 这里可以调用后端校验 fullCode + type
+      // 根据 type 做不同跳转（未匹配则回首页）
+      const to = routeByType[type] ?? '/';
+      router.push(to);
+    } else {
+      showError('请输入验证码');
+    }
+  }, [code, type, showError]);
+
+  const clearAllInputs = useCallback(() => {
+    setCode(['', '', '', '']);
+    setIsComplete(false);
+    inputRefs.current[0]?.focus();
+  }, []);
+
+  const inputStyles = useMemo(() => ({
+    width: scaleFont(56),
+    height: scaleFont(56),
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: scaleFont(8),
+    textAlign: 'center' as const,
+    fontSize: scaleFont(24),
+    fontWeight: '500' as const,
+    backgroundColor: '#f9f9f9',
+    overflow: 'hidden' as const,
+  }), []);
+
+  const containerStyles = useMemo(() => ({
+    flexDirection: 'row' as const,
+    justifyContent: 'center' as const,
+    width: '100%' as const,
+    marginTop: scaleFont(34),
+    marginBottom: scaleFont(34),
+    gap: scaleFont(24),
+  }), []);
+
+  return (
+    <ScrollView className="h-full w-full bg-white pl-6 pr-6">
+      <Box className="w-80vw pt-10">
+        {/* 标题 */}
+        <Text
+          data-layer="Enter Verification Code"
+          className="justify-start text-gray-900 font-bold font-['Roboto'] mt-10vh text-center"
+          style={{ fontSize: scaleFont(24) }}
+        >
+          {title}
+        </Text>
+
+        {/* 描述 */}
+        <Text
+          className="justify-start text-slate-500 font-normal font-['Roboto'] mt-2 text-center"
+          style={{ fontSize: scaleFont(14), marginTop: scaleFont(8) }}
+        >
+          {desc}
+        </Text>
+      </Box>
+
+      <View style={containerStyles} className="mt-[34px]">
+        {code.map((digit, index) => (
+          <TextInput
+            key={index}
+            ref={(ref) => { inputRefs.current[index] = ref; }}
+            style={[
+              inputStyles,
+              {
+                borderColor: index === currentFocusIndex ? '#0066FF' : '#ddd',
+                backgroundColor: index === currentFocusIndex ? '#f0f8ff' : '#f9f9f9',
+              },
+            ]}
+            value={digit}
+            onChangeText={(value) => handleInputChange(index, value)}
+            onKeyPress={({ nativeEvent }) => handleKeyPress(index, nativeEvent.key)}
+            keyboardType="numeric"
+            maxLength={1}
+            autoFocus={index === currentFocusIndex}
+            onFocus={() => setCurrentFocusIndex(index)}
+            cursorColor="#0066FF"
+            selectionColor="#0066FF"
+            selectTextOnFocus
+            returnKeyType={index === 3 ? 'done' : 'next'}
+            onSubmitEditing={() => {
+              if (index < 3) {
+                inputRefs.current[index + 1]?.focus();
+              } else {
+                handleConfirm();
+              }
+            }}
+          />
+        ))}
+      </View>
+
+      <TouchableOpacity
+        onPress={handleConfirm}
+        disabled={!isComplete}
+        className={`h-14 p-2 rounded-[32px] inline-flex justify-center items-center gap-2.5 ${
+          isComplete ? 'bg-gray-900' : 'bg-gray-900'
+        }`}
+        style={{ height: scaleFont(56) }}
+      >
+        <Text
+          className={`text-center justify-start text-base font-bold font-['Roboto'] ${
+            isComplete ? 'text-white' : 'text-white'
+          }`}
+          style={{ fontSize: scaleFont(16) }}
+        >
+          Next
+        </Text>
+      </TouchableOpacity>
+    
+    </ScrollView>
+  );
+};
+
+export default UseCode;

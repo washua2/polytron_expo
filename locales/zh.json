@@ -1,0 +1,23 @@
+{
+  "common": {
+    "search_placeholder": "搜索...",
+    "cancel": "取消",
+    "switch": "切换"
+  },
+  "language": {
+    "title": "选择语言",
+    "sheet_title": "切换语言",
+    "sheet_desc": "将语言切换为 {{name}}",
+    "English (US)": "英语（美国）",
+    "English (ENG)": "英语（英国）",
+    "Indonesian": "印尼语",
+    "Russia": "俄语",
+    "French": "法语",
+    "Chinese": "中文",
+    "Japanese": "日语",
+    "Germany": "德语",
+    "Netherland": "荷兰语"
+  }
+}
+
+

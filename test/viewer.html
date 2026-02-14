@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<style>
+  html,body{margin:0;padding:0;background:#000;overflow:hidden}
+  canvas{display:block}
+</style>
+</head>
+<body>
+<video id="v" playsinline webkit-playsinline crossorigin="anonymous" style="display:none"></video>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/controls/OrbitControls.js"></script>
+<script>
+  var send=function(o){try{window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(JSON.stringify(o))}catch(e){}};
+
+  var vw=innerWidth,vh=innerHeight;
+  var renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,preserveDrawingBuffer:true});
+  renderer.setPixelRatio(window.devicePixelRatio||1);
+  renderer.setSize(vw,vh);
+  document.body.appendChild(renderer.domElement);
+
+  var scene=new THREE.Scene();
+  var camera=new THREE.PerspectiveCamera(75,vw/vh,0.1,1100);
+  camera.position.set(0,0,0.1);
+
+  var controls=new THREE.OrbitControls(camera,renderer.domElement);
+  controls.enableZoom=false;
+  controls.enablePan=false;
+  controls.enableDamping=true;
+  controls.dampingFactor=0.05;
+  controls.rotateSpeed=0.3;
+
+  var video=document.getElementById('v');
+  video.playsInline=true;
+  video.crossOrigin='anonymous';
+
+  var texture=new THREE.VideoTexture(video);
+  texture.minFilter=THREE.LinearFilter;
+  texture.magFilter=THREE.LinearFilter;
+
+  var geo=new THREE.SphereGeometry(500,64,64);
+  geo.scale(-1,1,1);
+
+  var mat=new THREE.MeshBasicMaterial({map:texture});
+  var mesh=new THREE.Mesh(geo,mat);
+  scene.add(mesh);
+
+  function render(){requestAnimationFrame(render);controls.update();renderer.render(scene,camera)}
+  render();
+
+  // resize 以防止某些设备初始尺寸计算异常
+  function onResize(){
+    vw=innerWidth; vh=innerHeight;
+    camera.aspect=vw/vh; camera.updateProjectionMatrix();
+    renderer.setSize(vw,vh);
+  }
+  window.addEventListener('resize', onResize);
+
+  // 心跳（每~250ms同步 current/duration）
+  var lastTick=0;
+  function tick(){
+    var now=performance.now();
+    if(now-lastTick>250){
+      lastTick=now;
+      var dur=isFinite(video.duration)?Math.floor(video.duration):0;
+      var cur=isFinite(video.currentTime)?Math.floor(video.currentTime):0;
+      send({type:'timeupdate',current:cur,duration:dur});
+    }
+    requestAnimationFrame(tick);
+  }
+  tick();
+
+  function autoplay(){
+    try{
+      video.muted=true; // 先静音，提升自动播放成功率
+      video.setAttribute('muted','');
+      var p=video.play();
+      if(p && p.catch) p.catch(function(){});
+    }catch(e){}
+  }
+  window.addEventListener('touchstart',function(){autoplay()},{once:true});
+  window.addEventListener('mousedown',function(){autoplay()},{once:true});
+
+  function setSource(s){
+    if(!s) return;
+    try{
+      video.src=s;
+      video.load();
+      autoplay();
+    }catch(e){}
+  }
+
+  // 浏览器直开 html 时走本地相对资源；在 RN WebView 中等待 RN 注入
+  if (!window.ReactNativeWebView) {
+    setSource("http://192.168.1.109:8889/demo_wrtc/");
+  }
+
+  video.addEventListener('loadedmetadata',function(){
+    send({type:'loadedmetadata',duration:Math.floor(video.duration||0)});
+  });
+  video.addEventListener('canplay',function(){ send({type:'ready'}) });
+
+  function handleCmd(evt){
+    try{
+      var d=JSON.parse(evt.data||'{}');
+      if(d.type==='play'){
+        video.play().catch(function(){});
+      }else if(d.type==='pause'){
+        try{ video.pause(); }catch(e){}
+      }else if(d.type==='setMuted'){
+        video.muted=!!d.value;
+        if(video.muted) video.setAttribute('muted',''); else video.removeAttribute('muted');
+      }else if(d.type==='seekTo'){
+        if(typeof d.seconds==='number'){ video.currentTime=Math.max(0,d.seconds); }
+      }else if(d.type==='setSource'){
+        setSource(d.uri);
+      }else if(d.type==='rotate'){
+        var yaw=(d.yaw||0)*Math.PI/180, pitch=(d.pitch||0)*Math.PI/180, r=1;
+        var x=r*Math.cos(pitch)*Math.cos(yaw), y=r*Math.sin(pitch), z=r*Math.cos(pitch)*Math.sin(yaw);
+        camera.lookAt(new THREE.Vector3(x,y,z));
+      }
+    }catch(e){}
+  }
+  document.addEventListener('message',handleCmd);
+  window.addEventListener('message',handleCmd);
+</script>
+</body>
+</html>

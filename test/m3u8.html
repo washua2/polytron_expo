@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+  <title>M3U8 播放测试</title>
+  <style>
+    body { margin: 0; background: #000; color: #fff; font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica, Arial, sans-serif; }
+    .toolbar { display: flex; gap: 8px; padding: 12px; background: #111; align-items: center; position: sticky; top: 0; z-index: 10; }
+    .toolbar input { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid #333; background: #0c0c0c; color: #fff; }
+    .toolbar button { padding: 10px 14px; border-radius: 8px; border: 0; background: #2563eb; color: #fff; cursor: pointer; }
+    .toolbar button:active { transform: translateY(1px); }
+    .container { width: 100%; max-width: 1200px; margin: 0 auto; }
+    .video-wrap { position: relative; width: 100%; background: #000; }
+    video { width: 100%; height: auto; background: #000; }
+    .hint { padding: 8px 12px; color: #aaa; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="toolbar">
+      <input id="url" type="text" value="http://192.168.1.52:8888/demo/index.m3u8" placeholder="输入或粘贴 m3u8 地址，例如：https://example.com/live/stream.m3u8" />
+      <button id="playBtn">播放</button>
+    </div>
+    <div class="video-wrap">
+      <video id="video" controls playsinline webkit-playsinline muted autoplay></video>
+    </div>
+    <div class="hint">提示：也可通过在地址后添加 ?url=你的m3u8地址 实现自动播放。</div>
+  </div>
+
+  <!-- hls.js CDN -->
+  <script src="./hls.js"></script>
+  <script>
+    (function () {
+      /**
+       * 获取 URL 查询参数
+       */
+      function getQueryParam(key) {
+        var params = new URLSearchParams(window.location.search);
+        return params.get(key) || "";
+      }
+
+      var videoEl = document.getElementById("video");
+      var inputEl = document.getElementById("url");
+      var playBtn = document.getElementById("playBtn");
+      var hlsInstance = null;
+
+      function destroyHls() {
+        if (hlsInstance) {
+          try { hlsInstance.destroy(); } catch (e) {}
+          hlsInstance = null;
+        }
+      }
+
+      function play(url) {
+        if (!url) return;
+        destroyHls();
+
+        // 优先使用 hls.js，其次使用 Safari/iOS 原生 HLS
+        if (window.Hls && window.Hls.isSupported()) {
+          hlsInstance = new Hls({
+            enableWorker: true,
+            lowLatencyMode: true,
+            backBufferLength: 60,
+          });
+          hlsInstance.loadSource(url);
+          hlsInstance.attachMedia(videoEl);
+          hlsInstance.on(Hls.Events.ERROR, function (event, data) {
+            if (data && data.fatal) {
+              switch (data.type) {
+                case Hls.ErrorTypes.NETWORK_ERROR:
+                  hlsInstance.startLoad();
+                  break;
+                case Hls.ErrorTypes.MEDIA_ERROR:
+                  hlsInstance.recoverMediaError();
+                  break;
+                default:
+                  destroyHls();
+                  break;
+              }
+            }
+          });
+        } else if (videoEl.canPlayType("application/vnd.apple.mpegurl")) {
+          videoEl.src = url;
+          videoEl.play().catch(function () {});
+        } else {
+          alert("当前浏览器不支持 HLS，请使用现代浏览器或 Safari。");
+        }
+      }
+
+      playBtn.addEventListener("click", function () {
+        var url = (inputEl.value || "").trim();
+        play(url);
+      });
+
+      // 若存在 ?url= 参数，自动填充并播放
+      var initial = getQueryParam("url");
+      if (initial) {
+        try { initial = decodeURIComponent(initial); } catch (e) {}
+        inputEl.value = initial;
+        play(initial);
+      }
+    })();
+  </script>
+</body>
+</html>
+

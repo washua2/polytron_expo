@@ -1,0 +1,23 @@
+{
+  "common": {
+    "search_placeholder": "Suchen...",
+    "cancel": "Abbrechen",
+    "switch": "Wechseln"
+  },
+  "language": {
+    "title": "Sprache wählen",
+    "sheet_title": "Sprache wechseln",
+    "sheet_desc": "Sprache zu {{name}} wechseln",
+    "English (US)": "Englisch (US)",
+    "English (ENG)": "Englisch (UK)",
+    "Indonesian": "Indonesisch",
+    "Russia": "Russisch",
+    "French": "Französisch",
+    "Chinese": "Chinesisch",
+    "Japanese": "Japanisch",
+    "Germany": "Deutsch",
+    "Netherland": "Niederländisch"
+  }
+}
+
+

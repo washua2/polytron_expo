@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>3D视频播放测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #000;
+            color: #fff;
+            margin: 0;
+            padding: 20px;
+        }
+        
+        #container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        
+        #video-container {
+            width: 100%;
+            height: 400px;
+            background: #333;
+            margin: 20px 0;
+            position: relative;
+        }
+        
+        .controls {
+            margin: 20px 0;
+        }
+        
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        
+        button:hover {
+            background: #0056b3;
+        }
+        
+        #debug {
+            background: #222;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .error {
+            color: #ff6b6b;
+        }
+        
+        .success {
+            color: #51cf66;
+        }
+        
+        .info {
+            color: #74c0fc;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <h1>3D视频播放测试</h1>
+        
+        <div class="controls">
+            <button onclick="testM3U8()">测试M3U8 3D视频</button>
+            <button onclick="testNormalM3U8()">测试普通M3U8视频</button>
+            <button onclick="clearDebug()">清除调试信息</button>
+        </div>
+        
+        <div id="video-container">
+            <video id="test-video" width="100%" height="100%" controls>
+                您的浏览器不支持视频播放
+            </video>
+        </div>
+        
+        <div id="debug"></div>
+    </div>
+
+    <script>
+        const video = document.getElementById('test-video');
+        const debug = document.getElementById('debug');
+        
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const className = type === 'error' ? 'error' : type === 'success' ? 'success' : 'info';
+            debug.innerHTML += `<div class="${className}">[${timestamp}] ${message}</div>`;
+            debug.scrollTop = debug.scrollHeight;
+            console.log(message);
+        }
+        
+        function clearDebug() {
+            debug.innerHTML = '';
+        }
+        
+        function testM3U8() {
+            log('开始测试M3U8 3D视频...');
+            clearDebug();
+            
+            const m3u8Url = 'http://192.168.1.52:8888/demo/index.m3u8';
+            log(`视频源: ${m3u8Url}`);
+            
+            // 设置视频源
+            video.src = m3u8Url;
+            video.load();
+            
+            // 添加事件监听器
+            video.addEventListener('loadstart', () => {
+                log('开始加载视频', 'info');
+            });
+            
+            video.addEventListener('loadedmetadata', () => {
+                log(`视频元数据加载完成 - 时长: ${video.duration}秒`, 'success');
+            });
+            
+            video.addEventListener('canplay', () => {
+                log('视频可以播放', 'success');
+            });
+            
+            video.addEventListener('error', (e) => {
+                log(`视频加载错误: ${e.message || '未知错误'}`, 'error');
+                if (video.error) {
+                    const error = video.error;
+                    log(`错误代码: ${error.code}, 消息: ${error.message}`, 'error');
+                }
+            });
+            
+            video.addEventListener('waiting', () => {
+                log('等待视频数据...', 'info');
+            });
+            
+            video.addEventListener('stalled', () => {
+                log('视频加载停滞', 'error');
+            });
+            
+            video.addEventListener('abort', () => {
+                log('视频加载被中止', 'error');
+            });
+        }
+        
+        function testNormalM3U8() {
+            log('开始测试普通M3U8视频...');
+            clearDebug();
+            
+            const testUrl = 'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8';
+            log(`测试视频源: ${testUrl}`);
+            
+            video.src = testUrl;
+            video.load();
+            
+            // 添加相同的事件监听器
+            video.addEventListener('loadstart', () => {
+                log('开始加载视频', 'info');
+            });
+            
+            video.addEventListener('loadedmetadata', () => {
+                log(`视频元数据加载完成 - 时长: ${video.duration}秒`, 'success');
+            });
+            
+            video.addEventListener('canplay', () => {
+                log('视频可以播放', 'success');
+            });
+            
+            video.addEventListener('error', (e) => {
+                log(`视频加载错误: ${e.message || '未知错误'}`, 'error');
+                if (video.error) {
+                    const error = video.error;
+                    log(`错误代码: ${error.code}, 消息: ${error.message}`, 'error');
+                }
+            });
+        }
+        
+        // 页面加载完成后的初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            log('页面加载完成，准备测试', 'success');
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>360° 视频播放器</title>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.2/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.0.0/dist/hls.min.js"></script>
+    <style>
+        body { margin: 0; padding: 0; overflow: hidden; }
+        #player { width: 100vw; height: 100vh; }
+    </style>
+</head>
+<body>
+    <div id="player"></div>
+    <script>
+        // HLS.js 支持 m3u8 格式
+        function initPlayer(videoUrl) {
+            const video = document.createElement('video');
+            video.crossOrigin = "anonymous";
+            video.style.display = 'none';
+            
+            if (Hls.isSupported()) {
+                const hls = new Hls();
+                hls.loadSource(videoUrl);
+                hls.attachMedia(video);
+                hls.on(Hls.Events.MANIFEST_PARSED, function() {
+                    init360View(video);
+                });
+            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                video.src = videoUrl;
+                video.addEventListener('loadedmetadata', function() {
+                    init360View(video);
+                });
+            }
+            
+            document.body.appendChild(video);
+        }
+
+        function init360View(video) {
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            const renderer = new THREE.WebGLRenderer();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.getElementById('player').appendChild(renderer.domElement);
+
+            // 创建球体几何体
+            const geometry = new THREE.SphereGeometry(500, 60, 40);
+            geometry.scale(-1, 1, 1); // 反转球体
+
+            // 创建视频纹理
+            const texture = new THREE.VideoTexture(video);
+            const material = new THREE.MeshBasicMaterial({ map: texture });
+            const sphere = new THREE.Mesh(geometry, material);
+            scene.add(sphere);
+
+            // 轨道控制器
+            const controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.25;
+
+            camera.position.z = 1;
+
+            // 动画循环
+            function animate() {
+                requestAnimationFrame(animate);
+                controls.update();
+                renderer.render(scene, camera);
+            }
+            animate();
+
+            // 开始播放视频
+            video.play();
+        }
+                initPlayer('http://192.168.1.52:8888/demo/index.m3u8');
+        // 监听来自 React Native 的消息
+        window.addEventListener('message', function(event) {
+            if (event.data && event.data.type === 'loadVideo') {
+                // initPlayer(event.data.url);
+                
+            }
+        });
+    </script>
+</body>
+</html>

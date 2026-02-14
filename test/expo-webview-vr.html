@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Expo WebView 360°视频播放器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: #000;
+            color: #fff;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        #container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background-color: #f8f8f8;
+        }
+
+        #video-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 50%;
+            left: 0;
+        }
+
+        #controls {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(transparent, rgba(0,0,0,0.7));
+            transition: opacity 0.3s;
+            z-index: 10;
+        }
+
+        .controls-hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .progress-container {
+            width: 100%;
+            height: 4px;
+            background: rgba(255,255,255,0.3);
+            margin-bottom: 15px;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        #progress-bar {
+            height: 100%;
+            background: #ff3b30;
+            width: 0%;
+            transition: width 0.1s;
+        }
+
+        .control-buttons {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .left-controls, .right-controls {
+            display: flex;
+            align-items: center;
+        }
+
+        .control-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            padding: 8px;
+            margin: 0 5px;
+            cursor: pointer;
+            outline: none;
+        }
+
+        #time-display {
+            font-size: 14px;
+            margin: 0 10px;
+        }
+
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 5;
+            text-align: center;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        #source-selector {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 10;
+            background: rgba(0,0,0,0.7);
+            border-radius: 8px;
+            padding: 10px;
+        }
+
+        #source-selector select, #source-selector button {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            margin-right: 10px;
+            font-size: 14px;
+        }
+
+        #debug-info {
+            position: absolute;
+            top: 60px;
+            left: 20px;
+            z-index: 10;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            max-width: 300px;
+            max-height: 200px;
+            overflow-y: auto;
+            display: none;
+        }
+
+        .error { color: #ff6b6b; }
+        .success { color: #51cf66; }
+        .info { color: #74c0fc; }
+
+        .hidden {
+            display: none;
+        }
+
+        /* 响应式调整 */
+        @media (max-width: 480px) {
+            .control-btn {
+                font-size: 20px;
+                padding: 6px;
+            }
+
+            #time-display {
+                font-size: 12px;
+            }
+
+            #source-selector {
+                top: 10px;
+                left: 10px;
+                padding: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="video-container"></div>
+
+        <div id="loading">
+            <div class="spinner"></div>
+            <div>加载中...</div>
+        </div>
+
+        <div id="source-selector">
+            <select id="video-source">
+                <option value="m3u8">M3U8 3D视频</option>
+                <option value="mp4">MP4示例视频</option>
+            </select>
+            <button id="load-video">加载视频</button>
+        </div>
+
+        <div id="debug-info">
+            <div id="debug-content"></div>
+        </div>
+
+        <div id="controls">
+            <div class="progress-container">
+                <div id="progress-bar"></div>
+            </div>
+            <div class="control-buttons">
+                <div class="left-controls">
+                    <button class="control-btn" id="play-pause">⏸️</button>
+                    <span id="time-display">00:00 / 00:00</span>
+                </div>
+                <div class="right-controls">
+                    <button class="control-btn" id="fullscreen">⛶</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 引入必要的库 -->
+    <!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script> -->
+    <!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/video.js/7.15.4/video.min.js"></script> -->
+    <!-- <script src="https://cdn.jsdelivr.net/npm/videojs-vr@2.0.0/dist/videojs-vr.min.js"></script> -->
+    <!-- 添加HLS.js支持WebView -->
+    <!-- <script src="https://cdn.jsdelivr.net/npm/hls.js@1.4.12/dist/hls.min.js"></script> -->
+    <!-- <link href="https://cdnjs.cloudflare.com/ajax/libs/video.js/7.15.4/video-js.min.css" rel="stylesheet"> -->
+    <script src="./lib/three.min.js"></script>
+    <script src="./lib/video.min.js"></script>
+    <script src="./lib/videojs-vr.min.js"></script>
+    <script src="./lib/hls.min.js"></script>
+    <link href="./lib/video-js.min.css"  rel="stylesheet" >
+
+    <script>
+        // 视频源配置
+        const videoSources = {
+        mp4: './test1.mp4',
+            // m3u8: 'http://192.168.1.52:8888/demo/index.m3u8'
+            m3u8: ''
+        };
+
+        // 全局变量
+        let player;
+        let isPlaying = false;
+        let controlsTimeout;
+        let hls = null;
+        let isWebView = false;
+
+        // 调试功能
+        function showDebugInfo(message, type = 'info') {
+            const debugInfo = document.getElementById('debug-info');
+            const debugContent = document.getElementById('debug-content');
+            const className = type === 'error' ? 'error' : type === 'success' ? 'success' : 'info';
+            debugContent.innerHTML += `<div class="${className}">${new Date().toLocaleTimeString()}: ${message}</div>`;
+            debugInfo.style.display = 'block';
+            debugInfo.scrollTop = debugInfo.scrollHeight;
+            console.log(message);
+        }
+
+        function clearDebugInfo() {
+            document.getElementById('debug-content').innerHTML = '';
+        }
+
+        // 检测WebView环境
+        function detectWebView() {
+            const userAgent = navigator.userAgent.toLowerCase();
+            isWebView = userAgent.includes('wv') ||
+                       userAgent.includes('webview') ||
+                       userAgent.includes('expo') ||
+                       window.ReactNativeWebView !== undefined;
+
+            showDebugInfo(`WebView环境: ${isWebView ? '是' : '否'}`);
+            return isWebView;
+        }
+
+        // 检测HLS支持
+        function detectHLSSupport() {
+            const video = document.createElement('video');
+            const canPlayHLS = video.canPlayType('application/vnd.apple.mpegurl') !== '' ||
+                              video.canPlayType('application/x-mpegurl') !== '';
+
+            const hasHLSJS = typeof Hls !== 'undefined' && Hls.isSupported();
+
+            showDebugInfo(`原生HLS支持: ${canPlayHLS ? '是' : '否'}`);
+            showDebugInfo(`HLS.js支持: ${hasHLSJS ? '是' : '否'}`);
+
+            return { native: canPlayHLS, hlsjs: hasHLSJS };
+        }
+
+        // 设置HLS.js
+        function setupHLSJS(url) {
+            showDebugInfo('使用HLS.js加载M3U8视频');
+
+            if (Hls.isSupported()) {
+                hls = new Hls({
+                    enableWorker: false, // WebView中禁用Worker
+                    lowLatencyMode: false,
+                    backBufferLength: 90,
+                    maxBufferLength: 30,
+                    maxMaxBufferLength: 60,
+                    liveSyncDurationCount: 1,
+                    liveMaxLatencyDurationCount: 2,
+                    maxLoadingDelay: 4,
+                    liveDurationInfinity: true,
+                    highBufferWatchdogPeriod: 2,
+                    nudgeOffset: 0.1,
+                    nudgeMaxRetry: 3,
+                    maxFragLookUpTolerance: 0.2,
+                    liveBackBufferLength: 0,
+                    maxBufferHole: 0.1,
+                    fragLoadingTimeOut: 20000,
+                    manifestLoadingTimeOut: 10000,
+                    levelLoadingTimeOut: 10000
+                });
+
+                hls.loadSource(url);
+                hls.attachMedia(player.el().querySelector('video'));
+
+                hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                    showDebugInfo('HLS.js: 清单解析完成', 'success');
+                });
+
+                hls.on(Hls.Events.ERROR, (event, data) => {
+                    showDebugInfo(`HLS.js错误: ${data.type} - ${data.details}`, 'error');
+                    if (data.fatal) {
+                        switch (data.type) {
+                            case Hls.ErrorTypes.NETWORK_ERROR:
+                                showDebugInfo('网络错误，尝试恢复...');
+                                hls.startLoad();
+                                break;
+                            case Hls.ErrorTypes.MEDIA_ERROR:
+                                showDebugInfo('媒体错误，尝试恢复...');
+                                hls.recoverMediaError();
+                                break;
+                            default:
+                                showDebugInfo('无法恢复的错误');
+                                hls.destroy();
+                                break;
+                        }
+                    }
+                });
+            } else {
+                showDebugInfo('HLS.js不支持，回退到原生播放', 'error');
+                player.src({
+                    type: 'application/x-mpegURL',
+                    src: url,
+                    crossorigin: 'anonymous'
+                });
+            }
+        }
+
+        // 初始化播放器
+        function initPlayer() {
+            document.getElementById('loading').classList.add('hidden');
+
+            const sourceType = document.getElementById('video-source').value;
+            showDebugInfo(`初始化播放器 - 类型: ${sourceType}`);
+
+            // 检测环境
+            detectWebView();
+            const hlsSupport = detectHLSSupport();
+
+            // 创建Video.js播放器
+            player = videojs('panorama-video', {
+                controls: false,
+                autoplay: false,
+                preload: 'auto',
+                fluid: true,
+                crossorigin: 'anonymous',
+                html5: {
+                    vhs: {
+                        overrideNative: isWebView || !hlsSupport.native,
+                        enableLowInitialPlaylist: true,
+                        smoothQualityChange: true,
+                        handlePartialData: true,
+                        withCredentials: false,
+                        allowSeeksWithinUnsafeLiveWindow: true
+                    }
+                },
+                plugins: {
+                    vr: {
+                        projection: '360',
+                        forceCardboard: false,
+                        debug: false
+                    }
+                }
+            });
+
+            // 设置视频源
+            const sourceUrl = videoSources[sourceType];
+
+            if (sourceType === 'mp4') {
+                player.src({
+                    type: 'video/mp4',
+                    src: sourceUrl,
+                    crossorigin: 'anonymous'
+                });
+            } else if (sourceType === 'm3u8') {
+                if (isWebView && hlsSupport.hlsjs) {
+                    setupHLSJS(sourceUrl);
+                } else {
+                    player.src({
+                        type: 'application/x-mpegURL',
+                        src: sourceUrl,
+                        crossorigin: 'anonymous'
+                    });
+                }
+            }
+
+            // 添加事件监听器
+            setupEventListeners();
+        }
+
+        // 设置事件监听器
+        function setupEventListeners() {
+            document.getElementById('play-pause').addEventListener('click', togglePlayPause);
+            document.getElementById('fullscreen').addEventListener('click', toggleFullscreen);
+            document.getElementById('load-video').addEventListener('click', loadVideo);
+            document.getElementById('video-container').addEventListener('click', toggleControls);
+
+            player.on('play', () => {
+                isPlaying = true;
+                document.getElementById('play-pause').textContent = '⏸️';
+            });
+
+            player.on('pause', () => {
+                isPlaying = false;
+                document.getElementById('play-pause').textContent = '▶️';
+            });
+
+            player.on('timeupdate', updateProgress);
+
+            player.on('loadedmetadata', () => {
+                updateTimeDisplay(0, player.duration());
+                showDebugInfo('视频元数据加载完成', 'success');
+            });
+
+            player.on('error', (error) => {
+                showDebugInfo(`视频播放错误: ${error}`, 'error');
+                const errorMessage = player.error();
+                if (errorMessage) {
+                    showDebugInfo(`错误详情: ${errorMessage.code} - ${errorMessage.message}`, 'error');
+                }
+            });
+
+            player.on('loadstart', () => {
+                showDebugInfo('开始加载视频...');
+            });
+
+            player.on('canplay', () => {
+                showDebugInfo('视频可以播放', 'success');
+                document.getElementById('loading').classList.add('hidden');
+            });
+
+            player.on('waiting', () => {
+                showDebugInfo('等待视频数据...');
+            });
+
+            // 进度条点击事件
+            document.querySelector('.progress-container').addEventListener('click', (e) => {
+                const rect = e.target.getBoundingClientRect();
+                const percent = (e.clientX - rect.left) / rect.width;
+                player.currentTime(player.duration() * percent);
+            });
+        }
+
+        // 切换播放/暂停
+        function togglePlayPause() {
+            if (isPlaying) {
+                player.pause();
+            } else {
+                player.play();
+            }
+        }
+
+        // 切换全屏
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    showDebugInfo(`全屏请求错误: ${err.message}`, 'error');
+                });
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        }
+
+        // 加载视频
+        function loadVideo() {
+            clearDebugInfo();
+            const sourceType = document.getElementById('video-source').value;
+            const sourceUrl = videoSources[sourceType];
+
+            showDebugInfo(`开始加载视频: ${sourceType} - ${sourceUrl}`);
+
+            document.getElementById('loading').classList.remove('hidden');
+
+            if (player) {
+                player.dispose();
+                showDebugInfo('已销毁旧播放器');
+            }
+
+            if (hls) {
+                hls.destroy();
+                hls = null;
+                showDebugInfo('已清理HLS.js实例');
+            }
+
+            const videoContainer = document.getElementById('video-container');
+            videoContainer.innerHTML = `
+                <video id="panorama-video" class="video-js vjs-default-skin"
+                       crossorigin="anonymous" playsinline webkit-playsinline
+                       preload="auto" muted>
+                </video>
+            `;
+
+            showDebugInfo('视频元素已创建，准备初始化播放器');
+            setTimeout(initPlayer, 100);
+        }
+
+        // 更新进度条
+        function updateProgress() {
+            const currentTime = player.currentTime();
+            const duration = player.duration();
+            const percent = (currentTime / duration) * 100;
+
+            document.getElementById('progress-bar').style.width = percent + '%';
+            updateTimeDisplay(currentTime, duration);
+        }
+
+        // 更新时间显示
+        function updateTimeDisplay(current, duration) {
+            const currentMinutes = Math.floor(current / 60);
+            const currentSeconds = Math.floor(current % 60);
+            const durationMinutes = Math.floor(duration / 60);
+            const durationSeconds = Math.floor(duration % 60);
+
+            document.getElementById('time-display').textContent =
+                `${padZero(currentMinutes)}:${padZero(currentSeconds)} / ${padZero(durationMinutes)}:${padZero(durationSeconds)}`;
+        }
+
+        // 补零函数
+        function padZero(num) {
+            return num < 10 ? '0' + num : num;
+        }
+
+        // 切换控制栏显示/隐藏
+        function toggleControls() {
+            const controls = document.getElementById('controls');
+            controls.classList.toggle('controls-hidden');
+
+            clearTimeout(controlsTimeout);
+            if (!controls.classList.contains('controls-hidden')) {
+                controlsTimeout = setTimeout(() => {
+                    controls.classList.add('controls-hidden');
+                }, 3000);
+            }
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            detectWebView();
+            const hlsSupport = detectHLSSupport();
+
+            showDebugInfo('页面加载完成');
+            showDebugInfo(`环境检测 - WebView: ${isWebView}, 原生HLS: ${hlsSupport.native}, HLS.js: ${hlsSupport.hlsjs}`);
+
+            loadVideo();
+
+            document.addEventListener('fullscreenchange', () => {
+                // 处理全屏变化
+            });
+        });
+    </script>
+</body>
+</html>

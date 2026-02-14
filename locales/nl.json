@@ -1,0 +1,23 @@
+{
+  "common": {
+    "search_placeholder": "Zoeken...",
+    "cancel": "Annuleren",
+    "switch": "Wisselen"
+  },
+  "language": {
+    "title": "Taal selecteren",
+    "sheet_title": "Taal wisselen",
+    "sheet_desc": "Taal wisselen naar {{name}}",
+    "English (US)": "Engels (VS)",
+    "English (ENG)": "Engels (VK)",
+    "Indonesian": "Indonesisch",
+    "Russia": "Russisch",
+    "French": "Frans",
+    "Chinese": "Chinees",
+    "Japanese": "Japans",
+    "Germany": "Duits",
+    "Netherland": "Nederlands"
+  }
+}
+
+

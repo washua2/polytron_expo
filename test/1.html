@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HLS Stream Viewer</title>
+
+    <!-- 引入 HLS.js -->
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #000;
+        }
+
+        #panorama {
+            width: 100vw;
+            height: 100vh;
+        }
+    </style>
+</head>
+<body>
+    <!-- 这里是用于显示视频流的 <video> 元素 -->
+    <video id="panorama" class="video-js vjs-default-skin vjs-big-play-centered" controls="true" preload="none" 
+           webkit-playsinline="true" playsinline x5-video-player-type="h5" crossorigin="anonymous">
+        <!-- 视频源将通过 HLS.js 动态加载 -->
+    </video>
+
+    <script>
+        const videoElement = document.getElementById('panorama');
+        const videoUrl = 'http://192.168.1.52:8888/demo';  // MediaMTX 输出的 HLS 流地址
+
+        // 检查浏览器是否支持 HLS.js
+        if (Hls.isSupported()) {
+            const hls = new Hls();
+
+            // 加载并附加流
+            hls.loadSource(videoUrl);
+            hls.attachMedia(videoElement);
+
+            // 播放流
+            hls.on(Hls.Events.MANIFEST_PARSED, function() {
+                videoElement.play();
+            });
+
+            // 监听错误
+            hls.on(Hls.Events.ERROR, function(event, data) {
+                if (data.fatal) {
+                    switch (data.fatal) {
+                        case Hls.ErrorTypes.NETWORK_ERROR:
+                            console.error('HLS.js - network error', data);
+                            break;
+                        case Hls.ErrorTypes.MEDIA_ERROR:
+                            console.error('HLS.js - media error', data);
+                            break;
+                        case Hls.ErrorTypes.OTHER_ERROR:
+                            console.error('HLS.js - other error', data);
+                            break;
+                        default:
+                            console.error('HLS.js - fatal error', data);
+                    }
+                }
+            });
+        } else if (videoElement.canPlayType('application/vnd.apple.mpegurl')) {
+            // 如果浏览器原生支持 HLS（例如 Safari）
+            videoElement.src = videoUrl;
+            videoElement.addEventListener('loadedmetadata', function () {
+                videoElement.play();  // 自动播放
+            });
+        } else {
+            console.error('HLS is not supported on your browser.');
+        }
+    </script>
+</body>
+</html>

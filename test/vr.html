@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>360°全景视频播放器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: #000;
+            color: #fff;
+            overflow: hidden;
+            touch-action: none;
+        }
+        
+        #container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background-color: #f8f8f8;
+        }
+        
+        #video-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 50%;
+            left: 0;
+        }
+        
+        #controls {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(transparent, rgba(0,0,0,0.7));
+            transition: opacity 0.3s;
+            z-index: 10;
+        }
+        
+        .controls-hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .progress-container {
+            width: 100%;
+            height: 4px;
+            background: rgba(255,255,255,0.3);
+            margin-bottom: 15px;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        
+        #progress-bar {
+            height: 100%;
+            background: #ff3b30;
+            width: 0%;
+            transition: width 0.1s;
+        }
+        
+        .control-buttons {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .left-controls, .right-controls {
+            display: flex;
+            align-items: center;
+        }
+        
+        .control-btn {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 24px;
+            padding: 8px;
+            margin: 0 5px;
+            cursor: pointer;
+            outline: none;
+        }
+        
+        #time-display {
+            font-size: 14px;
+            margin: 0 10px;
+        }
+        
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 5;
+            text-align: center;
+        }
+        
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        #source-selector {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 10;
+            background: rgba(0,0,0,0.7);
+            border-radius: 8px;
+            padding: 10px;
+        }
+        
+        #source-selector select, #source-selector button {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            margin-right: 10px;
+            font-size: 14px;
+        }
+        
+        #vr-button {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 10;
+            background: rgba(0,0,0,0.7);
+            border: none;
+            color: white;
+            padding: 10px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+        }
+        
+        #vr-button i {
+            margin-right: 5px;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        /* 响应式调整 */
+        @media (max-width: 480px) {
+            .control-btn {
+                font-size: 20px;
+                padding: 6px;
+            }
+            
+            #time-display {
+                font-size: 12px;
+            }
+            
+            #source-selector {
+                top: 10px;
+                left: 10px;
+                padding: 8px;
+            }
+            
+            #vr-button {
+                top: 10px;
+                right: 10px;
+                padding: 8px 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="video-container"></div>
+        
+        <div id="loading">
+            <div class="spinner"></div>
+            <div>加载中...</div>
+        </div>
+        
+        <div id="source-selector">
+            <select id="video-source">
+                <option value="m3u8">M3U8 3D视频</option>
+                <!-- <option value="test_m3u8">M3U8 测试视频</option> -->
+                <option value="mp4">MP4示例视频</option>
+            </select>
+            <button id="load-video">加载视频</button>
+        </div>
+        
+        <!-- <button id="vr-button">
+            <i>📱</i> 陀螺仪控制
+        </button>
+        
+        <button id="debug-toggle" style="position: absolute; top: 20px; right: 150px; z-index: 10;
+                background: rgba(0,0,0,0.7); border: none; color: white; padding: 10px 15px;
+                border-radius: 20px; font-size: 14px; cursor: pointer;">
+            <i>🐛</i> 调试信息
+        </button> -->
+        
+        <div id="debug-info" style="position: absolute; top: 60px; left: 20px; z-index: 10; 
+             background: rgba(0,0,0,0.7); color: white; padding: 10px; border-radius: 8px; 
+             font-size: 12px; max-width: 300px; display: none;">
+            <div id="debug-content"></div>
+        </div>
+        
+        <div id="controls">
+            <div class="progress-container">
+                <div id="progress-bar"></div>
+            </div>
+            <div class="control-buttons">
+                <div class="left-controls">
+                    <button class="control-btn" id="play-pause">⏸️</button>
+                    <span id="time-display">00:00 / 00:00</span>
+                </div>
+                <div class="right-controls">
+                    <button class="control-btn" id="fullscreen">⛶</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 引入必要的库 -->
+    <!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script> -->
+    <!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/video.js/7.15.4/video.min.js"></script> -->
+    <!-- <script src="https://cdn.jsdelivr.net/npm/videojs-vr@2.0.0/dist/videojs-vr.min.js"></script> -->
+    <!-- 添加HLS.js支持WebView -->
+    <!-- <script src="https://cdn.jsdelivr.net/npm/hls.js@1.4.12/dist/hls.min.js"></script> -->
+    <!-- <link href="https://cdnjs.cloudflare.com/ajax/libs/video.js/7.15.4/video-js.min.css" rel="stylesheet"> -->
+
+    <script src="./lib/three.min.js"></script>
+    <script src="./lib/video.min.js"></script>
+    <script src="./lib/videojs-vr.min.js"></script>
+    <script src="./lib/hls.min.js"></script>
+    <link href="./lib/video-js.min.css"  rel="stylesheet" >
+
+    <script>
+        // 视频源配置
+        const videoSources = {
+            mp4: './test1.mp4', 
+            m3u8: 'http://192.168.1.52:8888/demo/index.m3u8',
+            test_m3u8: 'https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8'
+        };
+
+        // 全局变量
+        let player;
+        let isPlaying = false;
+        let controlsTimeout;
+        let isGyroEnabled = false;
+        let is3DVideo = false;
+        let hls = null;
+        let isWebView = false;
+        
+        // 调试功能
+        function showDebugInfo(message) {
+            const debugInfo = document.getElementById('debug-info');
+            const debugContent = document.getElementById('debug-content');
+            debugContent.innerHTML += `<div>${new Date().toLocaleTimeString()}: ${message}</div>`;
+            debugInfo.style.display = 'block';
+            console.log(message);
+        }
+        
+        function clearDebugInfo() {
+            document.getElementById('debug-content').innerHTML = '';
+            document.getElementById('debug-info').style.display = 'none';
+        }
+        
+        // 检测WebView环境
+        function detectWebView() {
+            const userAgent = navigator.userAgent.toLowerCase();
+            isWebView = userAgent.includes('wv') || 
+                       userAgent.includes('webview') || 
+                       userAgent.includes('expo') ||
+                       window.ReactNativeWebView !== undefined;
+            
+            showDebugInfo(`WebView环境检测: ${isWebView ? '是' : '否'}`);
+            return isWebView;
+        }
+        
+        // 检测HLS支持
+        function detectHLSSupport() {
+            const video = document.createElement('video');
+            const canPlayHLS = video.canPlayType('application/vnd.apple.mpegurl') !== '' ||
+                              video.canPlayType('application/x-mpegurl') !== '';
+            
+            const hasHLSJS = typeof Hls !== 'undefined' && Hls.isSupported();
+            
+            showDebugInfo(`原生HLS支持: ${canPlayHLS ? '是' : '否'}`);
+            showDebugInfo(`HLS.js支持: ${hasHLSJS ? '是' : '否'}`);
+            
+            return {
+                native: canPlayHLS,
+                hlsjs: hasHLSJS
+            };
+        }
+        
+        // 设置HLS.js
+        function setupHLSJS(url) {
+            showDebugInfo('使用HLS.js加载M3U8视频');
+            
+            if (Hls.isSupported()) {
+                hls = new Hls({
+                    enableWorker: false, // WebView中禁用Worker
+                    lowLatencyMode: false,
+                    backBufferLength: 90,
+                    maxBufferLength: 30,
+                    maxMaxBufferLength: 60,
+                    liveSyncDurationCount: 1,
+                    liveMaxLatencyDurationCount: 2,
+                    maxLoadingDelay: 4,
+                    liveDurationInfinity: true,
+                    highBufferWatchdogPeriod: 2,
+                    nudgeOffset: 0.1,
+                    nudgeMaxRetry: 3,
+                    maxFragLookUpTolerance: 0.2,
+                    liveBackBufferLength: 0,
+                    maxBufferHole: 0.1,
+                    // 针对3D视频的特殊配置
+                    fragLoadingTimeOut: 20000,
+                    manifestLoadingTimeOut: 10000,
+                    levelLoadingTimeOut: 10000
+                });
+                
+                hls.loadSource(url);
+                hls.attachMedia(player.el().querySelector('video'));
+                
+                hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                    showDebugInfo('HLS.js: 清单解析完成');
+                });
+                
+                hls.on(Hls.Events.ERROR, (event, data) => {
+                    showDebugInfo(`HLS.js错误: ${data.type} - ${data.details}`, 'error');
+                    if (data.fatal) {
+                        switch (data.type) {
+                            case Hls.ErrorTypes.NETWORK_ERROR:
+                                showDebugInfo('网络错误，尝试恢复...');
+                                hls.startLoad();
+                                break;
+                            case Hls.ErrorTypes.MEDIA_ERROR:
+                                showDebugInfo('媒体错误，尝试恢复...');
+                                hls.recoverMediaError();
+                                break;
+                            default:
+                                showDebugInfo('无法恢复的错误');
+                                hls.destroy();
+                                break;
+                        }
+                    }
+                });
+            } else {
+                showDebugInfo('HLS.js不支持，回退到原生播放', 'error');
+                player.src({ 
+                    type: 'application/x-mpegURL', 
+                    src: url,
+                    crossorigin: 'anonymous'
+                });
+            }
+        }
+        
+        // 获取VR插件配置
+        function getVRConfig(sourceType) {
+            const baseConfig = {
+                projection: '360',
+                forceCardboard: false,
+                debug: true
+            };
+            
+            // 针对3D视频的特殊配置
+            if (sourceType === 'm3u8') {
+                return {
+                    ...baseConfig,
+                    stereo: true,
+                    allowVideoFormat: true,
+                    // 3D视频可能需要特殊的投影模式
+                    projection: '360_LR', // 左右眼分离
+                    // 允许处理立体视频
+                    enableStereo: true
+                };
+            }
+            
+            return baseConfig;
+        }
+        
+        // 初始化播放器
+        function initPlayer() {
+            // 隐藏加载指示器
+            document.getElementById('loading').classList.add('hidden');
+            
+            const sourceType = document.getElementById('video-source').value;
+            is3DVideo = (sourceType === 'm3u8');
+            
+            showDebugInfo(`初始化播放器 - 类型: ${sourceType}, 3D视频: ${is3DVideo}`);
+            
+            // 检测环境
+            detectWebView();
+            const hlsSupport = detectHLSSupport();
+            
+            const vrConfig = getVRConfig(sourceType);
+            showDebugInfo(`VR配置: ${JSON.stringify(vrConfig)}`);
+            
+            // 创建Video.js播放器配置
+            const playerConfig = {
+                controls: false,
+                autoplay: false,
+                preload: 'auto',
+                fluid: true,
+                crossorigin: 'anonymous',
+                html5: {
+                    vhs: {
+                        // 在WebView中强制使用HLS.js
+                        overrideNative: isWebView || !hlsSupport.native,
+                        enableLowInitialPlaylist: true,
+                        smoothQualityChange: true,
+                        handlePartialData: true,
+                        allowVideoFormat: is3DVideo,
+                        // WebView特殊配置
+                        withCredentials: false,
+                        allowSeeksWithinUnsafeLiveWindow: true
+                    }
+                },
+                plugins: {
+                    vr: {
+                        projection: '360',
+                        forceCardboard: false,
+                        debug: false
+                    }
+                }
+            };
+            
+            showDebugInfo(`播放器配置: ${JSON.stringify(playerConfig)}`);
+            
+            // 创建Video.js播放器
+            player = videojs('panorama-video', playerConfig);
+            
+            // 设置视频源
+            const sourceUrl = videoSources[sourceType];
+            
+            if (sourceType === 'mp4') {
+                player.src({ 
+                    type: 'video/mp4', 
+                    src: sourceUrl,
+                    crossorigin: 'anonymous'
+                });
+            } else if (sourceType === 'm3u8' || sourceType === 'test_m3u8') {
+                // 在WebView中使用HLS.js fallback
+                if (isWebView && hlsSupport.hlsjs) {
+                    setupHLSJS(sourceUrl);
+                } else {
+                    player.src({ 
+                        type: 'application/x-mpegURL', 
+                        src: sourceUrl,
+                        crossorigin: 'anonymous'
+                    });
+                }
+            }
+            
+            // 添加事件监听器
+            setupEventListeners();
+        }
+        
+        // 设置事件监听器
+        function setupEventListeners() {
+            // 播放/暂停按钮
+            document.getElementById('play-pause').addEventListener('click', togglePlayPause);
+            
+            // 全屏按钮
+            document.getElementById('fullscreen').addEventListener('click', toggleFullscreen);
+            
+            // 加载视频按钮
+            document.getElementById('load-video').addEventListener('click', loadVideo);
+            
+            // 陀螺仪控制按钮
+            document.getElementById('vr-button').addEventListener('click', toggleGyroControl);
+            
+            // 调试信息切换按钮
+            document.getElementById('debug-toggle').addEventListener('click', () => {
+                const debugInfo = document.getElementById('debug-info');
+                if (debugInfo.style.display === 'none') {
+                    debugInfo.style.display = 'block';
+                } else {
+                    debugInfo.style.display = 'none';
+                }
+            });
+            
+            // 视频容器点击事件 - 显示/隐藏控制栏
+            document.getElementById('video-container').addEventListener('click', toggleControls);
+            
+            // 视频播放事件
+            player.on('play', () => {
+                isPlaying = true;
+                document.getElementById('play-pause').textContent = '⏸️';
+            });
+            
+            player.on('pause', () => {
+                isPlaying = false;
+                document.getElementById('play-pause').textContent = '▶️';
+            });
+            
+            // 视频时间更新事件
+            player.on('timeupdate', updateProgress);
+            
+            // 视频加载事件
+            player.on('loadedmetadata', () => {
+                updateTimeDisplay(0, player.duration());
+                console.log('视频元数据加载完成');
+            });
+            
+            // 添加错误处理
+            player.on('error', (error) => {
+                console.error('视频播放错误:', error);
+                const errorMessage = player.error();
+                if (errorMessage) {
+                    console.error('错误详情:', errorMessage.code, errorMessage.message);
+                }
+                document.getElementById('loading').innerHTML = `
+                    <div style="color: #ff3b30;">
+                        <div>❌ 视频加载失败</div>
+                        <div style="font-size: 12px; margin-top: 5px;">错误代码: ${errorMessage ? errorMessage.code : '未知'}</div>
+                        <div style="font-size: 12px;">${errorMessage ? errorMessage.message : '请检查视频源'}</div>
+                    </div>
+                `;
+            });
+            
+            // 添加加载开始事件
+            player.on('loadstart', () => {
+                showDebugInfo('开始加载视频...');
+                document.getElementById('loading').innerHTML = `
+                    <div class="spinner"></div>
+                    <div>加载中...</div>
+                `;
+            });
+            
+            // 添加可以播放事件
+            player.on('canplay', () => {
+                showDebugInfo('视频可以播放');
+                document.getElementById('loading').classList.add('hidden');
+            });
+            
+            // 添加等待数据事件
+            player.on('waiting', () => {
+                showDebugInfo('等待视频数据...');
+            });
+            
+            // 添加VR插件就绪事件
+            player.ready(() => {
+                showDebugInfo('播放器就绪');
+                if (player.vr) {
+                    showDebugInfo('VR插件已加载');
+                } else {
+                    showDebugInfo('警告: VR插件未加载');
+                }
+            });
+            
+            // 进度条点击事件
+            document.querySelector('.progress-container').addEventListener('click', (e) => {
+                const rect = e.target.getBoundingClientRect();
+                const percent = (e.clientX - rect.left) / rect.width;
+                player.currentTime(player.duration() * percent);
+            });
+            
+            // 触摸事件 - 控制视角
+            setupTouchControls();
+        }
+        
+        // 设置触摸控制
+        function setupTouchControls() {
+            const container = document.getElementById('video-container');
+            let startX, startY;
+            let currentX = 0, currentY = 0;
+            let isDragging = false;
+            
+            container.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    startX = e.touches[0].clientX;
+                    startY = e.touches[0].clientY;
+                    isDragging = true;
+                    e.preventDefault();
+                }
+            });
+            
+            container.addEventListener('touchmove', (e) => {
+                if (isDragging && e.touches.length === 1) {
+                    const deltaX = e.touches[0].clientX - startX;
+                    const deltaY = e.touches[0].clientY - startY;
+                    
+                    // 更新视角 - 这里需要与Three.js场景交互
+                    // 简化实现：实际中需要更新相机的旋转角度
+                    currentX += deltaX * 0.5;
+                    currentY += deltaY * 0.5;
+                    
+                    startX = e.touches[0].clientX;
+                    startY = e.touches[0].clientY;
+                    
+                    e.preventDefault();
+                }
+            });
+            
+            container.addEventListener('touchend', () => {
+                isDragging = false;
+            });
+        }
+        
+        // 切换播放/暂停
+        function togglePlayPause() {
+            if (isPlaying) {
+                player.pause();
+            } else {
+                player.play();
+            }
+        }
+        
+        // 切换全屏
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(err => {
+                    console.error(`全屏请求错误: ${err.message}`);
+                });
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        }
+        
+        // 加载视频
+        function loadVideo() {
+            clearDebugInfo();
+            const sourceType = document.getElementById('video-source').value;
+            const sourceUrl = videoSources[sourceType];
+            
+            showDebugInfo(`开始加载视频: ${sourceType} - ${sourceUrl}`);
+            
+            document.getElementById('loading').classList.remove('hidden');
+            
+            // 如果已有播放器，先销毁
+            if (player) {
+                player.dispose();
+                showDebugInfo('已销毁旧播放器');
+            }
+            
+            // 清理HLS.js实例
+            if (hls) {
+                hls.destroy();
+                hls = null;
+                showDebugInfo('已清理HLS.js实例');
+            }
+            
+            // 创建新的视频元素
+            const videoContainer = document.getElementById('video-container');
+            videoContainer.innerHTML = `
+                <video id="panorama-video" class="video-js vjs-default-skin" 
+                       crossorigin="anonymous" playsinline webkit-playsinline
+                       preload="auto" muted>
+                </video>
+            `;
+            
+            showDebugInfo('视频元素已创建，准备初始化播放器');
+            
+            // 重新初始化播放器
+            setTimeout(initPlayer, 100);
+        }
+        
+        // 切换陀螺仪控制
+        function toggleGyroControl() {
+            if (!isGyroEnabled) {
+                enableGyroControl();
+            } else {
+                disableGyroControl();
+            }
+        }
+        
+        // 启用陀螺仪控制
+        function enableGyroControl() {
+            if (typeof DeviceOrientationEvent !== 'undefined' && 
+                typeof DeviceOrientationEvent.requestPermission === 'function') {
+                // iOS 13+ 需要请求权限
+                DeviceOrientationEvent.requestPermission()
+                    .then(permissionState => {
+                        if (permissionState === 'granted') {
+                            setupGyroControls();
+                            isGyroEnabled = true;
+                            document.getElementById('vr-button').style.background = '#ff3b30';
+                        }
+                    })
+                    .catch(console.error);
+            } else {
+                // 其他设备直接启用
+                setupGyroControls();
+                isGyroEnabled = true;
+                document.getElementById('vr-button').style.background = '#ff3b30';
+            }
+        }
+        
+        // 禁用陀螺仪控制
+        function disableGyroControl() {
+            window.removeEventListener('deviceorientation', handleDeviceOrientation);
+            isGyroEnabled = false;
+            document.getElementById('vr-button').style.background = 'rgba(0,0,0,0.7)';
+        }
+        
+        // 设置陀螺仪控制
+        function setupGyroControls() {
+            window.addEventListener('deviceorientation', handleDeviceOrientation);
+        }
+        
+        // 处理设备方向事件
+        function handleDeviceOrientation(event) {
+            // 简化实现：实际中需要根据陀螺仪数据更新Three.js相机角度
+            // 这里只是示例，实际实现需要更复杂的数学计算
+            const beta = event.beta;  // 前后倾斜 [-180, 180]
+            const gamma = event.gamma; // 左右倾斜 [-90, 90]
+            const alpha = event.alpha; // 方向 [0, 360]
+            
+            // 根据陀螺仪数据更新视角
+            // 实际实现需要与Three.js场景交互
+        }
+        
+        // 更新进度条
+        function updateProgress() {
+            const currentTime = player.currentTime();
+            const duration = player.duration();
+            const percent = (currentTime / duration) * 100;
+            
+            document.getElementById('progress-bar').style.width = percent + '%';
+            updateTimeDisplay(currentTime, duration);
+        }
+        
+        // 更新时间显示
+        function updateTimeDisplay(current, duration) {
+            const currentMinutes = Math.floor(current / 60);
+            const currentSeconds = Math.floor(current % 60);
+            const durationMinutes = Math.floor(duration / 60);
+            const durationSeconds = Math.floor(duration % 60);
+            
+            document.getElementById('time-display').textContent = 
+                `${padZero(currentMinutes)}:${padZero(currentSeconds)} / ${padZero(durationMinutes)}:${padZero(durationSeconds)}`;
+        }
+        
+        // 补零函数
+        function padZero(num) {
+            return num < 10 ? '0' + num : num;
+        }
+        
+        // 切换控制栏显示/隐藏
+        function toggleControls() {
+            const controls = document.getElementById('controls');
+            controls.classList.toggle('controls-hidden');
+            
+            // 3秒后自动隐藏控制栏
+            clearTimeout(controlsTimeout);
+            if (!controls.classList.contains('controls-hidden')) {
+                controlsTimeout = setTimeout(() => {
+                    controls.classList.add('controls-hidden');
+                }, 3000);
+            }
+        }
+        
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            // 检测环境
+            detectWebView();
+            const hlsSupport = detectHLSSupport();
+            
+            showDebugInfo('页面加载完成');
+            showDebugInfo(`环境检测 - WebView: ${isWebView}, 原生HLS: ${hlsSupport.native}, HLS.js: ${hlsSupport.hlsjs}`);
+            
+            // 初始加载MP4视频
+            loadVideo();
+            
+            // 全屏变化事件
+            document.addEventListener('fullscreenchange', () => {
+                // 处理全屏变化
+            });
+        });
+    </script>
+</body>
+</html>

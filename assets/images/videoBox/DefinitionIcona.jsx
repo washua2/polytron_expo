@@ -1,0 +1,41 @@
+
+
+
+import { SvgXml } from 'react-native-svg';
+
+const xml = `
+<svg width="24" height="21" viewBox="0 0 24 21" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g filter="url(#filter0_d_1258_18071)">
+<rect x="2.75" y="2.75" width="18.5" height="14.9706" rx="2.25" stroke="white" stroke-width="1.5" shape-rendering="crispEdges"/>
+</g>
+<g filter="url(#filter1_d_1258_18071)">
+<path d="M13.2188 12.3164C13.2188 12.1895 13.1992 12.0755 13.1602 11.9746C13.1243 11.8704 13.056 11.776 12.9551 11.6914C12.8542 11.6035 12.7126 11.5173 12.5303 11.4326C12.348 11.348 12.112 11.2601 11.8223 11.1689C11.5 11.0648 11.194 10.9476 10.9043 10.8174C10.6178 10.6872 10.3639 10.5358 10.1426 10.3633C9.92448 10.1875 9.75195 9.98405 9.625 9.75293C9.5013 9.52181 9.43945 9.25326 9.43945 8.94727C9.43945 8.65104 9.50456 8.38249 9.63477 8.1416C9.76497 7.89746 9.94727 7.68913 10.1816 7.5166C10.416 7.34082 10.6927 7.20573 11.0117 7.11133C11.334 7.01693 11.6872 6.96973 12.0713 6.96973C12.5954 6.96973 13.0527 7.06413 13.4434 7.25293C13.834 7.44173 14.1367 7.70052 14.3516 8.0293C14.5697 8.35807 14.6787 8.73405 14.6787 9.15723H13.2236C13.2236 8.94889 13.1797 8.7666 13.0918 8.61035C13.0072 8.45085 12.877 8.32552 12.7012 8.23438C12.5286 8.14323 12.3105 8.09766 12.0469 8.09766C11.793 8.09766 11.5814 8.13672 11.4121 8.21484C11.2428 8.28971 11.1159 8.39225 11.0312 8.52246C10.9466 8.64941 10.9043 8.79264 10.9043 8.95215C10.9043 9.07259 10.9336 9.18164 10.9922 9.2793C11.054 9.37695 11.1452 9.4681 11.2656 9.55273C11.3861 9.63737 11.5342 9.71712 11.71 9.79199C11.8857 9.86686 12.0892 9.9401 12.3203 10.0117C12.7077 10.1289 13.0479 10.2607 13.3408 10.4072C13.637 10.5537 13.8844 10.7181 14.083 10.9004C14.2816 11.0827 14.4313 11.2894 14.5322 11.5205C14.6331 11.7516 14.6836 12.0137 14.6836 12.3066C14.6836 12.6159 14.6234 12.8926 14.5029 13.1367C14.3825 13.3809 14.2083 13.5876 13.9805 13.7568C13.7526 13.9261 13.4808 14.0547 13.165 14.1426C12.8493 14.2305 12.4961 14.2744 12.1055 14.2744C11.7539 14.2744 11.4072 14.2288 11.0654 14.1377C10.7236 14.0433 10.4128 13.9017 10.1328 13.7129C9.85612 13.5241 9.63477 13.2832 9.46875 12.9902C9.30273 12.6973 9.21973 12.3506 9.21973 11.9502H10.6895C10.6895 12.1715 10.7236 12.3587 10.792 12.5117C10.8604 12.6647 10.9564 12.7884 11.0801 12.8828C11.207 12.9772 11.3568 13.0456 11.5293 13.0879C11.7051 13.1302 11.8971 13.1514 12.1055 13.1514C12.3594 13.1514 12.5677 13.1156 12.7305 13.0439C12.8965 12.9723 13.0186 12.873 13.0967 12.7461C13.1781 12.6191 13.2188 12.4759 13.2188 12.3164Z" fill="white"/>
+</g>
+<defs>
+<filter id="filter0_d_1258_18071" x="0" y="0" width="24" height="20.4707" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset/>
+<feGaussianBlur stdDeviation="1"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_1258_18071"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_1258_18071" result="shape"/>
+</filter>
+<filter id="filter1_d_1258_18071" x="7.21875" y="4.96973" width="9.46484" height="11.3047" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset/>
+<feGaussianBlur stdDeviation="1"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_1258_18071"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_1258_18071" result="shape"/>
+</filter>
+</defs>
+</svg>
+`;
+
+export default function StarIcon() {
+    return <SvgXml xml={xml} width="100%" height="100%"/>;
+}

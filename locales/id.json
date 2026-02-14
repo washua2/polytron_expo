@@ -1,0 +1,23 @@
+{
+  "common": {
+    "search_placeholder": "Cari...",
+    "cancel": "Batal",
+    "switch": "Ganti"
+  },
+  "language": {
+    "title": "Pilih Bahasa",
+    "sheet_title": "Ganti bahasa",
+    "sheet_desc": "Ganti bahasa ke {{name}}",
+    "English (US)": "Inggris (AS)",
+    "English (ENG)": "Inggris (UK)",
+    "Indonesian": "Indonesia",
+    "Russia": "Rusia",
+    "French": "Prancis",
+    "Chinese": "Cina",
+    "Japanese": "Jepang",
+    "Germany": "Jerman",
+    "Netherland": "Belanda"
+  }
+}
+
+

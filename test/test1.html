@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pannellum 360 Viewer with WebSocket</title>
+  <script src="https://cdn.pannellum.org/2.5/pannellum.js"></script>
+  <link rel="stylesheet" href="https://cdn.pannellum.org/2.5/pannellum.css">
+</head>
+<body>
+  <div id="panorama" style="width: 100%; height: 100vh;"></div>
+  
+  <script>
+    let ws = new WebSocket('ws://localhost:8080');
+    ws.binaryType = 'arraybuffer';
+    
+    ws.onopen = function() {
+      console.log('WebSocket connection opened.');
+    };
+
+    ws.onmessage = function(event) {
+      const arrayBuffer = event.data;
+      const imageBlob = new Blob([arrayBuffer]);
+      const imageURL = URL.createObjectURL(imageBlob);
+
+      // 更新 Pannellum 图像
+      if (window.viewer) {
+        viewer.loadScene({
+          "type": "equirectangular",
+          "panorama": imageURL,
+          "autoLoad": true
+        });
+      }
+    };
+
+    ws.onclose = function() {
+      console.log('WebSocket connection closed.');
+    };
+
+    // 初始化 Pannellum
+    const viewer = pannellum.viewer('panorama', {
+      "type": "equirectangular",
+      "panorama": "path_to_initial_image.jpg",
+      "autoLoad": true
+    });
+  </script>
+</body>
+</html>

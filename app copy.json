@@ -1,0 +1,99 @@
+{
+  "expo": {
+    "name": "PolytronApp",
+    "slug": "polytron",
+    "version": "1.0.6",
+    "orientation": "portrait",
+    "icon": "./assets/images/logo1024.png",
+    "scheme": "polytron",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "jsEngine": "hermes",
+    "splash": {
+      "image": "./assets/images/logo1024.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff",
+      "androidMode": "native",
+      "iosMode": "native"
+    },
+    "ios": {
+      "bundleIdentifier": "com.polytron.app",
+      "icon": "./assets/images/icon.png",
+      "buildNumber": "1.0.0",
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryUsageDescription": "此应用需要访问相册以保存图片。"
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/logo1024.png",
+        "backgroundColor": "#ffffff"
+      },
+      "edgeToEdgeEnabled": true,
+      "package": "com.polytron.app",
+      "versionCode": 2,
+      "ndk": {
+        "abiFilters": [
+          "arm64-v8a"
+        ]
+      },
+      "buildType": "apk",
+      "icon": "./assets/images/icon.png",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/images/logo.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-web-browser",
+      "expo-camera",
+      ["expo-build-properties", {
+        "android": {
+          "usesCleartextTraffic": true
+        }
+      }],
+      [
+        "expo-splash-screen",
+        {
+          "foregroundImage": "./assets/images/logo1024.png",
+          "imageWidth": 72,
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff",
+          "dark": {
+            "backgroundColor": "#000000"
+          }
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow $(PRODUCT_NAME) to access your photos.",
+          "savePhotosPermission": "Allow $(PRODUCT_NAME) to save photos.",
+          "isAccessMediaLocationEnabled": true,
+          "granularPermissions": ["audio", "photo"]
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "69203af8-5783-4cbb-9563-10d672d0d72d"
+      }
+    }
+  }
+}

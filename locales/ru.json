@@ -1,0 +1,23 @@
+{
+  "common": {
+    "search_placeholder": "Поиск...",
+    "cancel": "Отмена",
+    "switch": "Переключить"
+  },
+  "language": {
+    "title": "Выбор языка",
+    "sheet_title": "Переключить язык",
+    "sheet_desc": "Переключить язык на {{name}}",
+    "English (US)": "Английский (США)",
+    "English (ENG)": "Английский (Великобритания)",
+    "Indonesian": "Индонезийский",
+    "Russia": "Русский",
+    "French": "Французский",
+    "Chinese": "Китайский",
+    "Japanese": "Японский",
+    "Germany": "Немецкий",
+    "Netherland": "Нидерландский"
+  }
+}
+
+

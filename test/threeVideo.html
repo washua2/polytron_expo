@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<title>three.js webgl - equirectangular video panorama</title>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
+		<link type="text/css" rel="stylesheet" href="main.css">
+		<style>
+			body {
+				touch-action: none;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="info">
+			<a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> - video panorama3
+		</div>
+
+		<div id="container"></div>
+
+		<video id="video" loop muted playsinline style="display:none"></video>
+
+		<!-- hls.js for m3u8 playback on browsers without native HLS -->
+		<script src="./lib/hls.min.js"></script>
+
+		<script type="importmap">
+			{
+				"imports": {
+					"three": "./lib/three.module.js",
+					"three/addons/": "./jsm/"
+				}
+			}
+		</script>
+
+		<script type="module">
+
+			import * as THREE from 'three';
+
+			let camera, scene, renderer;
+
+			let isUserInteracting = false,
+				lon = 0, lat = 0,
+				phi = 0, theta = 0,
+				onPointerDownPointerX = 0,
+				onPointerDownPointerY = 0,
+				onPointerDownLon = 0,
+				onPointerDownLat = 0;
+
+			const distance = .5;
+
+			init();
+
+			function init() {
+
+				const container = document.getElementById( 'container' );
+
+				camera = new THREE.PerspectiveCamera( 75, window.innerWidth / window.innerHeight, .25, 10 );
+
+				scene = new THREE.Scene();
+
+				const geometry = new THREE.SphereGeometry( 5, 60, 40 );
+				// invert the geometry on the x-axis so that all of the faces point inward
+				geometry.scale( - 1, 1, 1 );
+
+				const video = document.getElementById( 'video' );
+				// Determine stream URL: use ?src=... if provided, otherwise fallback to local mp4
+				const srcParam = new URLSearchParams( window.location.search ).get( 'src' );
+				const streamUrl = srcParam || './test1.mp4';
+
+				console.log('Loading video from:', streamUrl);
+				
+				// 添加视频事件监听器用于调试
+				video.addEventListener('loadstart', () => console.log('Video load started'));
+				video.addEventListener('loadedmetadata', () => console.log('Video metadata loaded'));
+				video.addEventListener('canplay', () => console.log('Video can play'));
+				video.addEventListener('error', (e) => {
+					console.error('Video error:', e);
+					console.error('Video error details:', video.error);
+				});
+				video.addEventListener('stalled', () => console.log('Video stalled'));
+				video.addEventListener('waiting', () => console.log('Video waiting'));
+
+				if ( streamUrl.endsWith( '.m3u8' ) ) {
+					if ( window.Hls && window.Hls.isSupported() ) {
+						console.log('Using HLS.js for m3u8 playback');
+						const hls = new window.Hls( { 
+							autoStartLoad: true, 
+							enableWorker: true,
+							debug: true
+						} );
+						hls.loadSource( streamUrl );
+						hls.attachMedia( video );
+						hls.on( window.Hls.Events.MANIFEST_PARSED, function () { 
+							console.log('HLS manifest parsed, starting playback');
+							video.play().catch(e => console.error('Play failed:', e));
+						} );
+						hls.on( window.Hls.Events.ERROR, function (event, data) {
+							console.error('HLS error:', data);
+						});
+					} else if ( video.canPlayType && video.canPlayType( 'application/vnd.apple.mpegURL' ) ) {
+						console.log('Using native HLS support');
+						video.src = streamUrl;
+						video.addEventListener( 'loadedmetadata', function () { 
+							video.play().catch(e => console.error('Play failed:', e));
+						}, { once: true } );
+					} else {
+						console.error( 'HLS is not supported in this browser.' );
+					}
+				} else {
+					console.log('Loading regular video file');
+					video.src = streamUrl;
+					video.play().catch(e => console.error('Play failed:', e));
+				}
+
+				const texture = new THREE.VideoTexture( video );
+				texture.colorSpace = THREE.SRGBColorSpace;
+				const material = new THREE.MeshBasicMaterial( { map: texture } );
+
+				const mesh = new THREE.Mesh( geometry, material );
+				scene.add( mesh );
+
+				renderer = new THREE.WebGLRenderer();
+				renderer.setPixelRatio( window.devicePixelRatio );
+				renderer.setSize( window.innerWidth, window.innerHeight );
+				renderer.setAnimationLoop( animate );
+				container.appendChild( renderer.domElement );
+
+				document.addEventListener( 'pointerdown', onPointerDown );
+				document.addEventListener( 'pointermove', onPointerMove );
+				document.addEventListener( 'pointerup', onPointerUp );
+
+				//
+
+				window.addEventListener( 'resize', onWindowResize );
+
+			}
+
+			function onWindowResize() {
+
+				camera.aspect = window.innerWidth / window.innerHeight;
+				camera.updateProjectionMatrix();
+
+				renderer.setSize( window.innerWidth, window.innerHeight );
+
+			}
+
+			function onPointerDown( event ) {
+
+				isUserInteracting = true;
+
+				onPointerDownPointerX = event.clientX;
+				onPointerDownPointerY = event.clientY;
+
+				onPointerDownLon = lon;
+				onPointerDownLat = lat;
+
+			}
+
+			function onPointerMove( event ) {
+
+				if ( isUserInteracting === true ) {
+
+					lon = ( onPointerDownPointerX - event.clientX ) * 0.1 + onPointerDownLon;
+					lat = ( onPointerDownPointerY - event.clientY ) * 0.1 + onPointerDownLat;
+
+				}
+
+			}
+
+			function onPointerUp() {
+
+				isUserInteracting = false;
+
+			}
+
+			function animate() {
+
+				lat = Math.max( - 85, Math.min( 85, lat ) );
+				phi = THREE.MathUtils.degToRad( 90 - lat );
+				theta = THREE.MathUtils.degToRad( lon );
+
+				camera.position.x = distance * Math.sin( phi ) * Math.cos( theta );
+				camera.position.y = distance * Math.cos( phi );
+				camera.position.z = distance * Math.sin( phi ) * Math.sin( theta );
+
+				camera.lookAt( 0, 0, 0 );
+
+				renderer.render( scene, camera );
+
+			}
+
+		</script>
+	</body>
+</html>

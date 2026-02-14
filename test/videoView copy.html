@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>360 Player (WebRTC + OrbitControls)</title>
+  <style>
+    html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}
+    #app{position:fixed;inset:0}
+    #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);z-index:9999;color:#fff;font:14px/1.2 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto;gap:12px}
+    #loading .spinner{width:24px;height:24px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#fff;animation:spin 1s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    #toast{
+      position:fixed;right:12px;bottom:12px;color:#fff;background:rgba(0,0,0,.5);
+      padding:6px 10px;border-radius:8px;font:12px/1.2 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto;display:none
+    }
+    canvas{touch-action:none}
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="loading"><div class="spinner"></div></div>
+  <div id="toast"></div>
+  <!--
+  简易旋转控制按钮（已注释）
+  <div id="controls" style="position:fixed;right:12px;top:12px;display:flex;flex-direction:column;gap:8px;z-index:9">
+    <div style="display:flex;justify-content:center">
+      <button id="btn-up" style="width:40px;height:40px;border:none;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;backdrop-filter:blur(4px);cursor:pointer">▲</button>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button id="btn-left" style="width:40px;height:40px;border:none;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;backdrop-filter:blur(4px);cursor:pointer">◀</button>
+      <button id="btn-center" style="width:40px;height:40px;border:none;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;backdrop-filter:blur(4px);cursor:pointer">•</button>
+      <button id="btn-right" style="width:40px;height:40px;border:none;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;backdrop-filter:blur(4px);cursor:pointer">▶</button>
+    </div>
+    <div style="display:flex;justify-content:center">
+      <button id="btn-down" style="width:40px;height:40px;border:none;border-radius:8px;background:rgba(255,255,255,.12);color:#fff;backdrop-filter:blur(4px);cursor:pointer">▼</button>
+    </div>
+  </div>
+  -->
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.125.2/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.125.2/examples/js/controls/OrbitControls.js"></script>
+  <script>
+  // --- 日志 & RN 桥 ---
+  const post = (type, payload={})=>{
+    try{ if(window.ReactNativeWebView){ window.ReactNativeWebView.postMessage(JSON.stringify({type,payload})); } }catch(e){}
+    console.log('[bridge]', type, payload);
+  };
+  const toast = (msg)=>{
+    const el=document.getElementById('toast'); el.textContent=msg; el.style.display='block';
+    clearTimeout(window.__t); window.__t=setTimeout(()=>el.style.display='none',1600);
+  };
+  const showLoading = (visible)=>{
+    try{
+      const el = document.getElementById('loading');
+      if (el) el.style.display = visible ? 'flex' : 'none';
+    }catch(e){}
+  };
+  window.addEventListener('error', e=>post('window_error',String(e.error||e.message)));
+  window.addEventListener('unhandledrejection', e=>post('promise_rejection',String(e.reason)));
+
+  (async function main(){
+    // ---------- Three ----------
+    const app=document.getElementById('app');
+    const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+    renderer.setPixelRatio(window.devicePixelRatio||1);
+    renderer.setSize(window.innerWidth,window.innerHeight);
+    app.appendChild(renderer.domElement);
+    
+    // 将renderer暴露到全局，供截图功能使用
+    window.renderer = renderer;
+
+    const scene=new THREE.Scene();
+    const camera=new THREE.PerspectiveCamera(75,window.innerWidth/window.innerHeight,0.1,1100);
+    camera.position.set(0,0,0.1);
+    
+    // 将scene和camera暴露到全局，供截图功能使用
+    window.scene = scene;
+    window.camera = camera;
+
+    const geometry=new THREE.SphereGeometry(500,64,48); geometry.scale(-1,1,1);
+
+    const video=document.createElement('video');
+    video.playsInline=true; video.muted=true; video.autoplay=true;
+
+    const texture=new THREE.VideoTexture(video);
+    texture.minFilter=THREE.LinearFilter; texture.magFilter=THREE.LinearFilter; texture.format=THREE.RGBFormat;
+
+    const material=new THREE.MeshBasicMaterial({map:texture});
+    scene.add(new THREE.Mesh(geometry,material));
+
+    const controls=new THREE.OrbitControls(camera,renderer.domElement);
+    controls.enableZoom=true; controls.enablePan=false; controls.rotateSpeed=-0.25;
+    controls.minPolarAngle=THREE.Math.degToRad(5); controls.maxPolarAngle=THREE.Math.degToRad(175);
+    function loop(){ requestAnimationFrame(loop); controls.update(); renderer.render(scene,camera); }
+    loop();
+
+    window.addEventListener('resize',()=>{
+      camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth,window.innerHeight);
+    });
+
+    // ---------- WebRTC / WHEP ----------
+    // 默认不设置，由父级通过 window.__APP__.setQuality 注入
+    // let WHEP_ENDPOINT = 'http://192.168.1.52:8889/demo_wrtc/whep'; // ← 示例
+    let WHEP_ENDPOINT = '';
+    // MP4 文件播放 URL（默认空，由 RN 注入）
+    let MP4_URL = '';
+
+    // 打印客户端支持的编解码
+    try{
+      const vCaps = RTCRtpReceiver.getCapabilities('video');
+      const aCaps = RTCRtpReceiver.getCapabilities('audio');
+      post('webrtc_caps', {
+        video: (vCaps?.codecs||[]).map(c=>c.mimeType+' '+(c.sdpFmtpLine||'')),
+        audio: (aCaps?.codecs||[]).map(c=>c.mimeType+' '+(c.sdpFmtpLine||'')),
+      });
+    }catch(e){ post('webrtc_caps_error', String(e)); }
+
+    let pc = null;
+    // 用户手势解锁播放：当自动播放失败时绑定一次性监听
+    let __userGestureBound = false;
+    function bindUserGesturePlay(){
+      try{
+        if (__userGestureBound) return;
+        __userGestureBound = true;
+        const handler = async ()=>{
+          try{ video.muted = true; }catch(e){}
+          try{
+            await video.play();
+            showLoading(false);
+            post('user_gesture_play');
+            unbind();
+          }catch(err){
+            post('user_gesture_play_error', String(err));
+          }
+        };
+        const unbind = ()=>{
+          try{ window.removeEventListener('pointerdown', handler, true); }catch(e){}
+          try{ window.removeEventListener('touchstart', handler, true); }catch(e){}
+          try{ window.removeEventListener('click', handler, true); }catch(e){}
+          try{ window.removeEventListener('keydown', handler, true); }catch(e){}
+          __userGestureBound = false;
+        };
+        // 暴露移除函数，供外部在成功播放后解除
+        window.__UNBIND_USER_GESTURE__ = unbind;
+        window.addEventListener('pointerdown', handler, { capture:true, passive:true, once:true });
+        window.addEventListener('touchstart', handler, { capture:true, passive:true, once:true });
+        window.addEventListener('click', handler, { capture:true, passive:true, once:true });
+        window.addEventListener('keydown', handler, { capture:true, passive:true, once:true });
+        toast('自动播放受限，轻触屏幕开始');
+      }catch(e){ post('bind_user_gesture_error', String(e)); }
+    }
+    // 统一的清理逻辑：切换播放源（WHEP / MP4）时调用
+    function stopCurrent() {
+      try {
+        // 关闭 WebRTC
+        if (pc) {
+          try { pc.ontrack = null; pc.close(); } catch(e){}
+          pc = null;
+        }
+        // 释放 video.srcObject
+        if (video && video.srcObject) {
+          try { video.srcObject = null; } catch(e){}
+        }
+        // 停止并移除 MP4 src
+        if (video && video.src) {
+          try { video.pause(); } catch(e){}
+          try { video.removeAttribute('src'); } catch(e){}
+          try { video.load(); } catch(e){}
+        }
+      } catch(e) {
+        post('stop_error', String(e));
+      }
+    }
+    async function startWhep() {
+      showLoading(true);
+      // 切换来源时确保清理完毕
+      stopCurrent();
+      try{
+        pc=new RTCPeerConnection();
+      // 先只收“视频”；需要音频再加一条 audio transceiver
+        pc.addTransceiver('video', { direction:'recvonly' });
+
+      pc.ontrack=(ev)=>{
+        if(!video.srcObject){
+          video.srcObject=ev.streams[0];
+          // 任一时机就绪后隐藏 loading
+          const hideOnce = ()=>showLoading(false);
+          video.addEventListener('loadeddata', hideOnce, { once:true });
+          video.addEventListener('playing', hideOnce, { once:true });
+          video.play().then(()=>{
+            showLoading(false);
+            try{ window.__UNBIND_USER_GESTURE__ && window.__UNBIND_USER_GESTURE__(); }catch(e){}
+          }).catch(err=>{
+            post('video_play_error',String(err));
+            // 需要用户手势解锁
+            showLoading(false);
+            bindUserGesturePlay();
+          });
+        }
+      };
+
+      // 等 ICE 收集完成再发（兼容非 trickle）
+      const waitIceComplete = (pc)=>{
+        if (pc.iceGatheringState==='complete') return Promise.resolve();
+        return new Promise(res=>{
+          const fn=()=>{ if(pc.iceGatheringState==='complete'){ pc.removeEventListener('icegatheringstatechange',fn); res(); } };
+          pc.addEventListener('icegatheringstatechange',fn);
+        });
+      };
+
+        const offer=await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await waitIceComplete(pc);
+
+        const resp=await fetch(WHEP_ENDPOINT, {
+          method:'POST',
+          headers:{'Content-Type':'application/sdp'},
+          body: pc.localDescription.sdp
+        });
+        if(!resp.ok){
+          const txt = await resp.text().catch(()=> '');
+          throw new Error('WHEP POST '+resp.status+' '+txt);
+        }
+        const answer=await resp.text();
+        await pc.setRemoteDescription({type:'answer', sdp:answer});
+
+        post('webrtc_started');
+      }catch(err){
+        toast('WebRTC 失败：'+String(err));
+        post('webrtc_error', String(err));
+        console.error(err);
+        showLoading(false);
+      }
+    }
+
+    // ---------- MP4 播放 ----------
+    function startMp4(url){
+      try{
+        const u = url;
+        // const u = String(url||'').trim();
+        // if(!u){ toast('MP4 地址为空'); return; }
+        showLoading(true);
+        // 切换来源时确保清理完毕
+        stopCurrent();
+
+        // 可按需跨域
+        try { video.crossOrigin = 'anonymous'; } catch(e){}
+        video.src = u;
+
+        const hideOnce = ()=>showLoading(false);
+        video.addEventListener('loadeddata', hideOnce, { once:true });
+        video.addEventListener('playing', hideOnce, { once:true });
+
+        const p = video.play();
+        if (p && typeof p.then === 'function') {
+          p.then(()=>{ 
+            showLoading(false); 
+            post('mp4_started',{url:u}); 
+            try{ window.__UNBIND_USER_GESTURE__ && window.__UNBIND_USER_GESTURE__(); }catch(e){}
+          })
+           .catch(err=>{
+             post('mp4_play_error', String(err));
+             // 需要用户手势解锁
+             showLoading(false);
+             bindUserGesturePlay();
+           });
+        }
+      }catch(err){
+        toast('MP4 播放失败：'+String(err));
+        post('mp4_error', String(err));
+        showLoading(false);
+      }
+    }
+
+    // 首次启动：仅在已配置 WHEP_ENDPOINT 时自动启动
+    if (WHEP_ENDPOINT) { showLoading(true); startWhep(); }
+    // 若需要，也可支持通过预置 MP4_URL 自动启动
+    if (!WHEP_ENDPOINT && MP4_URL) { showLoading(true); startMp4(MP4_URL); }
+
+    // ---------- 截图功能 ----------
+    function captureScreenshot() {
+      try {
+        // 方法1: 直接从WebGL Canvas获取内容
+        if (renderer && renderer.domElement) {
+          const canvas = renderer.domElement;
+          if (canvas && canvas.toDataURL) {
+            // 确保渲染完成
+            renderer.render(scene, camera);
+            const imageData = canvas.toDataURL('image/png', 0.9);
+            return imageData;
+          }
+        }
+        
+        // 方法2: 创建临时Canvas并重新渲染
+        const tempCanvas = document.createElement('canvas');
+        const tempCtx = tempCanvas.getContext('2d');
+        tempCanvas.width = window.innerWidth;
+        tempCanvas.height = window.innerHeight;
+        
+        // 重新渲染到临时Canvas
+        const tempRenderer = new THREE.WebGLRenderer({ 
+          canvas: tempCanvas, 
+          antialias: true, 
+          alpha: true,
+          preserveDrawingBuffer: true
+        });
+        tempRenderer.setPixelRatio(window.devicePixelRatio || 1);
+        tempRenderer.setSize(window.innerWidth, window.innerHeight);
+        tempRenderer.render(scene, camera);
+        
+        const imageData = tempCanvas.toDataURL('image/png', 0.9);
+        tempRenderer.dispose();
+        return imageData;
+        
+      } catch (error) {
+        console.error('Screenshot capture failed:', error);
+        return null;
+      }
+    }
+    
+    // 将截图函数暴露到全局
+    window.captureScreenshot = captureScreenshot;
+
+    // ---------- RN 调用桥：window.__APP__ ----------
+    window.__APP__ = {
+      setMuted(muted){
+
+        try{ video.muted = !!muted; post('muted_changed', { muted: video.muted }); }catch(e){ post('muted_error', String(e)); }
+      },
+      rotate(delta){
+        // 基于相机位置绕 target 旋转
+        try{
+          const yawDeg = Number(delta?.yawDeg||0);
+          const pitchDeg = Number(delta?.pitchDeg||0);
+          const yawRad = THREE.Math.degToRad(yawDeg);
+          const pitchRad = THREE.Math.degToRad(pitchDeg);
+          // 右为正、上为正：与 orbitBy 的参数对应（右=负 yaw， 上=正 pitch）
+          if (yawRad || pitchRad) orbitBy(-yawRad, pitchRad);
+          post('rotated', { yawDeg, pitchDeg });
+        }catch(e){ post('rotate_error', String(e)); }
+      },
+      setQuality(payload){
+        try{
+          // const endpoint = String(payload?.endpoint||'').trim();
+          const endpoint = payload?.endpoint;
+          if (endpoint) {
+            WHEP_ENDPOINT = endpoint;
+            MP4_URL = '';
+            showLoading(true); startWhep();
+            post('quality_changed', { endpoint });
+          } else {
+            post('quality_ignored', { reason: 'empty endpoint' });
+          }
+        }catch(e){ post('quality_error', String(e)); }
+      },
+      // 新增：设置并播放 MP4 文件
+      setMp4(payload){
+        try{
+          // const url = String(payload?.url||'').trim();
+          const url = payload?.url
+          if (url) {
+            MP4_URL = url; WHEP_ENDPOINT = '';
+            startMp4(url);
+            post('mp4_set', { url });
+          } else {
+            post('mp4_ignored', { reason: 'empty url' });
+          }
+        }catch(e){ post('mp4_set_error', String(e)); }
+      },
+      onNativeMessage(msg){
+        try{
+          const { type, payload } = msg || {};
+          // 在这里按需处理来自 RN 的泛化消息
+          if (type === 'ping') {
+            if (window.ReactNativeWebView) {
+              window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'pong', payload: { t: Date.now() } }));
+            }
+          }
+        }catch(e){ post('native_msg_error', String(e)); }
+      }
+    };
+
+    // 以 controls.target 为中心点，保持半径不变，修改相机的球坐标角度
+    function orbitBy(deltaYawRad, deltaPitchRad){
+      try{
+        const target = controls.target || new THREE.Vector3(0,0,0);
+        const offset = new THREE.Vector3().copy(camera.position).sub(target);
+        const spherical = new THREE.Spherical();
+        spherical.setFromVector3(offset);
+
+        // spherical: radius r, polar angle phi [0,pi] (from positive y), azimuthal angle theta [-pi,pi] around y
+        // 映射：水平为 theta（左右），垂直为 phi（上下，越小越“抬头”）
+        spherical.theta += deltaYawRad;      // 左右
+        spherical.phi -= deltaPitchRad;      // 上下（与期望方向一致：上=正值时抬头 => phi 变小）
+
+        // clamp phi 到 OrbitControls 的限制
+        const minPhi = controls.minPolarAngle ?? 0;
+        const maxPhi = controls.maxPolarAngle ?? Math.PI;
+        spherical.phi = Math.max(minPhi + 1e-6, Math.min(maxPhi - 1e-6, spherical.phi));
+
+        // 避免半径为 0
+        spherical.radius = Math.max(1e-6, spherical.radius);
+
+        // 回写新的相机位置
+        offset.setFromSpherical(spherical);
+        camera.position.copy(target).add(offset);
+        camera.lookAt(target);
+        camera.updateProjectionMatrix();
+        controls.update();
+      }catch(e){ post('orbit_error', String(e)); }
+    }
+    
+    /*
+    // 绑定按钮点击事件（已注释）
+    const step = 5;
+    const stepRad = THREE.Math.degToRad(step);
+    const byId = (id)=>document.getElementById(id);
+    byId('btn-up')?.addEventListener('click', ()=> orbitBy(0,  stepRad));
+    byId('btn-down')?.addEventListener('click', ()=> orbitBy(0, -stepRad));
+    byId('btn-left')?.addEventListener('click', ()=> orbitBy( stepRad, 0));
+    byId('btn-right')?.addEventListener('click', ()=> orbitBy(-stepRad, 0));
+    */
+    // byId('btn-center')?.addEventListener('click', ()=> {
+    //   try{
+    //     // 重置相机位置/目标与朝向
+    //     camera.position.set(0, 0, 0.1);
+    //     if (controls.target && controls.target.set) controls.target.set(0, 0, 0);
+    //     camera.rotation.set(0, 0, 0);
+    //     if (controls.reset) controls.reset();
+    //     camera.lookAt(0, 0, 0);
+    //     camera.updateProjectionMatrix();
+    //     controls.update();
+    //   }catch(e){ post('reset_error', String(e)); }
+    // });
+  })();
+  </script>
+<!-- Code injected by live-server -->
+<script>
+	// <![CDATA[  <-- For SVG support
+	if ('WebSocket' in window) {
+		(function () {
+			function refreshCSS() {
+				var sheets = [].slice.call(document.getElementsByTagName("link"));
+				var head = document.getElementsByTagName("head")[0];
+				for (var i = 0; i < sheets.length; ++i) {
+					var elem = sheets[i];
+					var parent = elem.parentElement || head;
+					parent.removeChild(elem);
+					var rel = elem.rel;
+					if (elem.href && typeof rel != "string" || rel.length == 0 || rel.toLowerCase() == "stylesheet") {
+						var url = elem.href.replace(/(&|\?)_cacheOverride=\d+/, '');
+						elem.href = url + (url.indexOf('?') >= 0 ? '&' : '?') + '_cacheOverride=' + (new Date().valueOf());
+					}
+					parent.appendChild(elem);
+				}
+			}
+			var protocol = window.location.protocol === 'http:' ? 'ws://' : 'wss://';
+			var address = protocol + window.location.host + window.location.pathname + '/ws';
+			var socket = new WebSocket(address);
+			socket.onmessage = function (msg) {
+				if (msg.data == 'reload') window.location.reload();
+				else if (msg.data == 'refreshcss') refreshCSS();
+			};
+			if (sessionStorage && !sessionStorage.getItem('IsThisFirstTime_Log_From_LiveServer')) {
+				console.log('Live reload enabled.');
+				sessionStorage.setItem('IsThisFirstTime_Log_From_LiveServer', true);
+			}
+		})();
+	}
+	else {
+		console.error('Upgrade your browser. This Browser is NOT supported WebSocket for Live-Reloading.');
+	}
+	// ]]>
+</script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pannellum Viewer</title>
+
+  <!-- 引入 video.js 和 Pannellum 插件 -->
+ 
+ <script src="./video.js"></script>
+  <link href="./video-js.css" rel="stylesheet" type="text/css">
+   <link rel="stylesheet" href="./pannellum.css">
+  <script src="./pannellum.js"></script>
+  <script src="./videojs-pannellum-plugin.js"></script>
+
+  <style>
+    body { margin: 0; padding: 0; background: #000; }
+    #panorama { width: 100vw; height: 100vh; }
+
+    .text1 {
+      color: #FFF;
+      font-size: 2rem;
+      font-weight: 400;
+      line-height: 130%;
+      letter-spacing: 0.6rem;
+    }
+    .text2 {
+      color: #FFF;
+      font-family: Roboto;
+      font-size: 2.625rem;
+      font-weight: 700;
+      letter-spacing: 1.625rem;
+    }
+
+    .videoPage {
+      width: 100%;
+      height: 94.375rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .bg {
+      border-radius: 1rem;
+      background: rgba(0, 17, 26, 0.83);
+    }
+
+    /* 样式 */
+    .hover {
+      opacity: 1;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    .hover:hover {
+      opacity: 0.4;
+      transition: 0.3s;
+    }
+  </style>
+</head>
+<body>
+  <div class="w-[100vw] h-[100vh] fixed left-0 top-0 right-0 bottom-0 bg-black/60 flex items-center justify-center z-[999]">
+    <div class="w-[170.125rem] h-[104.5rem] pl-[2.5rem] pt-[2.5rem] relative overflow-hidden bg-black bg">
+      <div class="flex items-center justify-between pr-[2.5rem] mb-[2.5rem]">
+        <div class="text1 flex items-center font-[Roboto]">
+          <div id="title">CCTV Viewer</div>
+          <div class="ml-[2.625rem]" id="addressId">Address ID: 101</div>
+        </div>
+        <div class="cursor-pointer" onclick="closeCCTV()">
+          <svg xmlns="http://www.w3.org/2000/svg" width="1.875rem" height="1.875rem" viewBox="0 0 30 30" fill="none">
+            <path d="M29.4016 3.50213L26.501 0.601562L15.0016 12.101L3.50213 0.601562L0.601562 3.50213L12.101 15.0016L0.601562 26.501L3.50213 29.4016L15.0016 17.9021L26.501 29.4016L29.4016 26.501L17.9021 15.0016L29.4016 3.50213Z" fill="white" />
+          </svg>
+        </div>
+      </div>
+
+      <div class="w-[165.1875rem] h-[94.375rem]">
+        <div class="w-full flex items-center justify-between px-[3.75rem] absolute top-[10.875rem] z-[999]">
+          <div class="w-[25.875rem] h-[5.4375rem] pl-[2.2575rem] pr-[3.18rem] pt-[1.2406rem] pb-[1.1969rem] bg-black/60 rounded-[0.8125rem] justify-start items-center inline-flex overflow-hidden">
+            <div id="clockDisplay" class="text-white text-[2rem] font-normal font-['Roboto'] leading-[150%] tracking-wide">
+              <!-- Clock will be updated here -->
+            </div>
+          </div>
+        </div>
+        <div class="text2 absolute bottom-[5rem] left-[6.75rem] z-[999] flex items-center gap-[1.8125rem]">
+          <svg xmlns="http://www.w3.org/2000/svg" class="mb-[1rem]" width="1.25rem" height="1.25rem" viewBox="0 0 20 20" fill="none">
+            <circle cx="10" cy="10" r="10" fill="#FF5F49"/>
+          </svg>
+          <span>
+            LIVE 3D
+          </span>
+        </div>
+
+        <div class="videoPage" id="videoPage">
+          <video id="panorama2" class="video-js vjs-default-skin vjs-big-play-centered" controls="false" preload="none" webkit-playsinline="true" playsinline x5-video-player-type="h5" crossorigin="anonymous">
+            <source id="ss" src="http://127.0.0.1:8888/demo" type="video/mp4" />
+          </video>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 时钟更新功能
+    function formatTime(date) {
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      const year = date.getFullYear();
+      const hours = String(date.getHours()).padStart(2, '0');
+      const minutes = String(date.getMinutes()).padStart(2, '0');
+      const seconds = String(date.getSeconds()).padStart(2, '0');
+
+      return `${month}/${day}/${year} ${hours}:${minutes}:${seconds}`;
+    }
+
+    function startRealTimeClock(elementId) {
+      setInterval(() => {
+        const now = new Date();
+        const formattedTime = formatTime(now);
+        document.getElementById(elementId).textContent = formattedTime;
+      }, 1000);
+    }
+
+    // 视频播放器初始化
+    window.onload = () => {
+      const videoElement = document.getElementById("panorama2");
+
+      window.v = videojs(videoElement, {
+        loop: true,
+        muted: true,
+        autoPlay: true,
+        plugins: {
+          pannellum: {},
+        },
+      });
+
+      startRealTimeClock('clockDisplay');
+
+      setTimeout(() => {
+        const playButtons = document.getElementsByClassName("vjs-big-play-button");
+        const playButton = playButtons[(playButtons.length - 1)];
+
+        setTimeout(() => {
+          playButton.click();
+        }, 100);
+      }, 1000);
+    };
+
+    // 关闭 CCTV 放大
+    function closeCCTV() {
+      const videoPage = document.getElementById('videoPage');
+      videoPage.style.display = 'none'; // 隐藏视频弹窗
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Roboto 字体 CSS 变量 */
+:root {
+  --font-roboto: 'Roboto-Regular', system-ui, -apple-system, sans-serif;
+  --font-roboto-thin: 'Roboto-Thin', system-ui, -apple-system, sans-serif;
+  --font-roboto-light: 'Roboto-Light', system-ui, -apple-system, sans-serif;
+  --font-roboto-medium: 'Roboto-Medium', system-ui, -apple-system, sans-serif;
+  --font-roboto-bold: 'Roboto-Bold', system-ui, -apple-system, sans-serif;
+  --font-roboto-black: 'Roboto-Black', system-ui, -apple-system, sans-serif;
+}

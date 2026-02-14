@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pannellum Viewer</title>
+
+    <!-- 引入 video.js 和 Pannellum 插件 -->
+    <script src="./video.js"></script>
+    <link href="./video-js.css" rel="stylesheet" type="text/css">
+    <link rel="stylesheet" href="./pannellum.css">
+    <script src="./pannellum.js"></script>
+    <script src="./videojs-pannellum-plugin.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #000;
+        }
+
+        #panorama {
+            width: 100vw;
+            height: 100vh;
+        }
+    </style>
+</head>
+
+<body>
+    <video id="panorama" class="video-js vjs-default-skin vjs-big-play-centered" controls="false" preload="none"
+        webkit-playsinline="true" playsinline x5-video-player-type="h5" crossorigin="anonymous">
+        <source id="ss" src="http://192.168.1.52:8889/demo/" type="video/webrtc" />
+    </video>
+    <script>
+        // 视频播放器初始化
+        window.onload = () => {
+            const videoElement = document.getElementById("panorama");
+
+            // 初始化 video.js 播放器
+            window.v = videojs(videoElement, {
+                loop: true,
+                muted: true,
+                autoPlay: true,
+                plugins: {
+                    pannellum: {
+                    }
+                }
+            });
+
+            // 确保播放器的 "播放" 按钮被点击
+            setTimeout(() => {
+                const playButtons = document.getElementsByClassName("vjs-big-play-button");
+                const playButton = playButtons[(playButtons.length - 1)];
+
+                setTimeout(() => {
+                    playButton.click();
+                }, 100);
+            }, 1000);
+        };
+
+    </script>
+</body>
+
+</html>
